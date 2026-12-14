@@ -1,0 +1,16 @@
+# Test by use and compare regressions
+
+Use a disposable case and check the outcome on the intended Windows session. The Windows runner never starts Docker. Keep pass, failure and blocked results distinct. The machine's private data home contains the evidence.
+
+## Local or signed-in Windows
+
+1. Establish a baseline with `.\Richy.cmd regress --offline`. Copy the run UUID. Add a focused failing case before a correction. Include a missing-evidence case when relevant.
+2. Run `.\Richy.cmd regress --offline --compare UUID`. Missing earlier cases fail the comparison. Use `--desktop` on both runs for the real Windows surface. It raises a temporary WPF form, inspects it through MCP, checks Unicode editing, selection, a button, screen capture and Explorer selection. Leave that desktop unlocked and available during the test. For desktop alone use `.\Richy.cmd test-use run windows`.
+3. Inspect `regression/UUID/report.json` and `check.md`. Use `.\Richy.cmd show report` or `.\Richy.cmd improve`. Failures, exceptions and missing observations require investigation. The report ranks repeatable assertion failures after a passing run. Only `improve --file` requests filing on a private GitHub origin.
+4. When enabled, omit `--offline` for Langfuse. A successful trace must read back matching observations and scores. Add `--issue GH-123` or an opted-in Linear identifier only for an authorized issue update. Never share raw UI data, logs, private repositories or file contents. Separate simulated responses from real integration checks.
+
+## Exchange with a lab
+
+On the host stage a precise test using `.\Richy.cmd test-use send --steps "Select example.txt in Explorer and read its file name" --expect "example.txt"`. Exit 3 means pending. Provide the fixture in the dedicated exchange. An operator or guest tester reads the case request, performs the steps and runs `.\Richy.cmd test-use reply PATH_TO_REQUEST_JSON --observed "example.txt" --actions "Selected the file and read the selected name"` in the guest.
+
+The coordinator runs `.\Richy.cmd test-use collect UUID`. Check the recorded steps and actual result. Collection checks the case nonce, exact observation and nonempty actions. The nonce correlates a trusted tester's report with a case. It does not independently prove an action happened. Retry with a fresh ID. No shared file runs automatically.

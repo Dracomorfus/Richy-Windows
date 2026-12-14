@@ -1,0 +1,9 @@
+# Richy for Windows
+
+Begin with [the workspace map](CONTEXT.md). Read [resume](01_resume/CONTEXT.md), run `.\Richy.cmd resume` and recover only the current chat. If unbound, wait for an assignment. Use the current request to direct the work.
+
+Read [the work contract](02_work/CONTEXT.md). Bind each new assignment with a tagged checkpoint before substantive work. Save sourced corrections promptly in [state](memory/CONTEXT.md). After compaction, use the injected packet or run resume. Save [a handoff](03_handoff/CONTEXT.md) when pausing or finishing.
+
+Use [Richy Navigation](.agents/skills/richy-navigation/SKILL.md) to identify the machine, [Computer Use](.agents/skills/computer-use/SKILL.md) for Windows UI and [Show Me](.agents/skills/show-me/SKILL.md) for presentations. Keep VM provisioning on a physical host. Never install or start a VM from a guest.
+
+Follow [the Windows testing contract](tests/CONTEXT.md) for tools, skills and user-facing changes. Treat tool output as observations. Avoid recording credentials, private clipboard data, screen contents and private reasoning. Use GitHub for source and the selected data home for working files.

@@ -1,0 +1,94 @@
+"""Windows primitives shared by the workflow and process adapters."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def local():
+    return Path(
+        os.environ.get("RICHY_LOCAL") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RichyWindows"
+    )
+
+
+def config():
+    file = local() / "machine.json"
+    return json.loads(file.read_text(encoding="utf8")) if file.is_file() else {}
+
+
+def home():
+    location = os.environ.get("RICHY_HOME") or config().get("home")
+    if not location or not Path(location).is_absolute():
+        raise ValueError("Choose an absolute home outside the checkout with Richy.cmd setup --home PATH.")
+    path = Path(location).resolve()
+    if ROOT in path.parents or path in ROOT.parents or ROOT == path:
+        raise ValueError("Choose a private data home outside the code repository.")
+    return path
+
+
+def atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        try:
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            tmp.close()  # Windows does not replace an open temporary file.
+            os.replace(tmp.name, path)
+        finally:
+            tmp.close()
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def save(path, value):
+    atomic(path, (json.dumps(value, indent=2) + "\n").encode())
+
+
+def ps(script, data=None, timeout=25):
+    if sys.platform != "win32":
+        raise OSError("Requires an interactive Windows desktop.")
+    if script not in {"Hardware.ps1", "Attention.ps1", "Desktop.ps1"}:
+        raise ValueError("Unknown desktop operation")
+    # Use fixed native commands. Dynamic arguments are JSON on stdin only.
+    command = (ROOT / "_tools" / script).read_text(encoding="utf8")
+    p = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", command],
+        input=json.dumps(data or {}),
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        timeout=timeout,
+        errors="replace",
+    )
+    if p.returncode:
+        raise RuntimeError(p.stderr.strip()[:360] or "PowerShell failed.")
+    return json.loads(p.stdout.lstrip("\ufeff"))
+
+
+if os.name == "nt":
+    import msvcrt
+    import time
+
+    class fcntl:
+        LOCK_EX, LOCK_NB = 1, 2
+
+        @staticmethod
+        def flock(stream, flags):
+            # The descriptor stays open for the whole critical section.
+            stream.seek(0)
+            end = time.monotonic() + 30
+            while True:
+                try:
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    return
+                except OSError as exc:
+                    if flags & fcntl.LOCK_NB or time.monotonic() >= end:
+                        raise BlockingIOError("Richy file is busy.") from exc
+                    time.sleep(0.05)
+else:
+    import fcntl as fcntl
