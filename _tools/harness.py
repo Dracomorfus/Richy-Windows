@@ -78,6 +78,26 @@ def environment(binary):
     return env
 
 
+def bundled_direct_mode(executable):
+    # The Windows desktop bundle can run the UI but lacks the standalone
+    # package required to start the shared server. Older builds lack this flag.
+    if tuple(s.casefold() for s in Path(executable).parts[-3:]) != ("app", "resources", "codex.exe"):
+        return False
+    try:
+        help_text = subprocess.run(
+            [executable, "--help"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return help_text.returncode == 0 and "--no-daemon" in help_text.stdout.split()
+
+
 def resolve_launch(args):
     """Launch by absolute path and make the same CLI visible to its child tools."""
     client = args[0]
@@ -86,6 +106,8 @@ def resolve_launch(args):
         raise ValueError(f"Missing {client}. Open Richy.cmd manage, choose Edit setup and install the client.")
     env = environment(client)
     args[0] = executable
+    if client == "codex" and args[-1] == START and bundled_direct_mode(executable):
+        args.insert(1, "--no-daemon")
     directory = str(Path(executable).parent)
     if Path(executable).is_absolute() and directory not in env.get("PATH", "").split(os.pathsep):
         env["PATH"] = os.pathsep.join(filter(None, (env.get("PATH"), directory)))

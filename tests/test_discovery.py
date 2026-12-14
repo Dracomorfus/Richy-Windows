@@ -101,3 +101,40 @@ class Discovery(Case):
             self.assertEqual(argv[-1], harness.START)
             if client == "claude":
                 self.assertEqual(argv[1:3], ["--session-id", env["RICHY_CHAT_ID"]])
+
+    def test_bundled_codex_needs_direct_start(self):
+        import harness
+
+        exe = str(self.tmp / "WindowsApps/OpenAI.Codex_fixture/app/resources/codex.exe")
+        with (
+            patch.object(harness, "locate", return_value=exe),
+            patch.object(harness.subprocess, "run") as probe,
+        ):
+            probe.return_value.returncode = 0
+            probe.return_value.stdout = "  --no-daemon\n     Run without the shared background server\n"
+            argv = harness.command({"provider": "codex", "model": "example"})
+            harness.resolve_launch(argv)
+            self.assertEqual(argv[:4], [exe, "--no-daemon", "--model", "example"])
+            self.assertEqual(argv[-1], harness.START)
+            self.assertEqual(probe.call_args.args[0], [exe, "--help"])
+            probe.reset_mock()
+            worker = harness.command({"provider": "codex"}, worker=True)
+            harness.resolve_launch(worker)
+            self.assertNotIn("--no-daemon", worker)
+            probe.assert_not_called()
+
+    def test_older_bundles_and_standalone_clients(self):
+        import harness
+
+        for path in ("app/resources/codex.exe", "npm/codex.cmd", "bin/codex.exe"):
+            exe = str(self.tmp / path)
+            with (
+                patch.object(harness, "locate", return_value=exe),
+                patch.object(harness.subprocess, "run") as probe,
+            ):
+                probe.return_value.returncode = 0
+                probe.return_value.stdout = "  --model\n" if path.startswith("app/") else "  --no-daemon\n"
+                argv = harness.command({"provider": "codex"})
+                harness.resolve_launch(argv)
+                self.assertNotIn("--no-daemon", argv)
+                self.assertEqual(probe.call_count, int(path.startswith("app/")))
