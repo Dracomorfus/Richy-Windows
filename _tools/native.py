@@ -10,6 +10,44 @@ from tempfile import NamedTemporaryFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def tool_paths(env, registered):
+    """Preserve existing command precedence and add current Windows installation paths."""
+    extra = []
+    for line in (ROOT / "_tools/WindowsPaths.txt").read_text(encoding="utf8").splitlines():
+        base, folder = line.split("/", 1)
+        if env.get(base):
+            path = Path(env[base]) / folder
+            if path.is_absolute() and path.is_dir():
+                extra.append(str(path))
+    paths = {}
+    for item in [*env.get("PATH", "").split(os.pathsep), *registered, *extra]:
+        item = item.strip().strip('"')
+        if item and Path(item).is_absolute():
+            paths.setdefault(os.path.normcase(os.path.normpath(item)), item)
+    return list(paths.values())
+
+
+def refresh_path():
+    """WinGet changes the registry while existing terminals retain stale PATH values."""
+    if os.name != "nt":
+        return
+    import winreg
+
+    registered = []
+    for hive, key in (
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+    ):
+        try:
+            with winreg.OpenKey(hive, key) as handle:
+                value, kind = winreg.QueryValueEx(handle, "Path")
+            if kind in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+                registered.extend(os.path.expandvars(value).split(os.pathsep))
+        except OSError:
+            continue
+    os.environ["PATH"] = os.pathsep.join(tool_paths(os.environ, registered))
+
+
 def local():
     return Path(
         os.environ.get("RICHY_LOCAL") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RichyWindows"

@@ -20,15 +20,24 @@ def locate(client):
     path = shutil.which(client)
     if path or client != "codex" or os.name != "nt":
         return path
+    return packaged_codex()
+
+
+def packaged_codex():
+    # The desktop client injects its own CLI directory into PATH. Explorer,
+    # Windows Terminal and the tray may inherit neither that nor PowerShell.
+    shell = Path(os.environ.get("SystemRoot", "")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    if not shell.is_absolute() or not shell.is_file():
+        return None
     try:
         cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-AppxPackage OpenAI.Codex | Select-Object -First 1).InstallLocation"
         reply = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
+            [str(shell), "-NoProfile", "-NonInteractive", "-Command", cmd],
             capture_output=True,
             encoding="utf-8-sig",
             timeout=12,
         )
-        folder = Path(reply.stdout.strip())
+        folder = Path(reply.stdout.strip().lstrip("\ufeff"))
         candidate = folder / "app/resources/codex.exe"
         if not reply.returncode and folder.is_absolute() and candidate.is_file():
             return str(candidate)

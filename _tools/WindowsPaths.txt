@@ -1,0 +1,12 @@
+SystemRoot/System32/WindowsPowerShell/v1.0
+ProgramFiles/Git/cmd
+ProgramFiles/GitHub CLI
+ProgramFiles/nodejs
+LOCALAPPDATA/Programs/Git/cmd
+LOCALAPPDATA/Programs/GitHub CLI
+LOCALAPPDATA/GitHub CLI
+LOCALAPPDATA/Programs/nodejs
+LOCALAPPDATA/Programs/Python/Python313
+LOCALAPPDATA/Microsoft/WinGet/Links
+APPDATA/npm
+USERPROFILE/.local/bin

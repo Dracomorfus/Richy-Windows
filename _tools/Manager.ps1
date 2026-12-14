@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $PWD '_tools\Prerequisites.ps1'))))
+Update-RichyPath
 Add-Type -AssemblyName PresentationFramework,System.Windows.Forms
 $script:root = $PWD.Path
 [xml]$xml = [IO.File]::ReadAllText((Join-Path $root '_tools\Manager.xaml'))
@@ -97,9 +99,7 @@ function Inspect-PC {
     Page Welcome 'Set up Richy' 'Check the tools on this PC before choosing a workspace.'
     $ui.Prepare.Content = 'Install tools'
     $ui.Requirements.Text = 'Richy needs Git, GitHub CLI and Python 3.12 or newer. WinGet will also install missing Node.js and FFmpeg packages.'
-    $python = Get-Command py.exe,python.exe -CommandType Application -ErrorAction SilentlyContinue |
-        Where-Object { $_.Source -notlike '*\Microsoft\WindowsApps\python.exe' }
-    if (!$python -or !(Get-Command git.exe -ErrorAction SilentlyContinue) -or !(Get-Command gh.exe -ErrorAction SilentlyContinue)) {
+    if (!(Test-RichyTool 'python') -or !(Test-RichyTool 'git.exe') -or !(Test-RichyTool 'gh.exe')) {
         Feedback 'Review the WinGet prompts in the installation window.'
     } elseif (!(Test-Path -LiteralPath (Join-Path $root '.git'))) {
         $ui.Prepare.Content = 'Download and continue'
@@ -117,7 +117,7 @@ function Finish-Task($job) {
     if ($job.kind -in 'state','verify','apply') {
         $line = ($job.output.Result.Trim() -split '\n')[-1]
         if (!$line -or !$line.StartsWith('{')) {
-            throw 'Check Python 3.12+, Git and your checkout with Setup.cmd --plan. Reopen setup after installing tools.'
+            throw 'Check Python 3.12+, Git and your checkout with Setup.cmd --plan.'
         }
         $data = $line | ConvertFrom-Json
         if ($data.error) { throw $data.error }
@@ -132,14 +132,14 @@ function Finish-Task($job) {
             'github' { throw 'Sign-in did not finish. Try again or run gh auth login in a terminal.' }
             'login' { throw 'Client sign-in did not finish. Check your client installation and try again.' }
             'clone' { throw 'Download failed. Check network access and the target folder, then try a fresh Git clone.' }
-            'tools' { throw 'Check the WinGet prompts and reopen Setup.cmd to refresh the PATH.' }
-            'deps' { throw 'Check the WinGet prompts and reopen Setup.cmd to refresh the PATH.' }
+            'tools' { throw 'Review the WinGet result and retry. Run Setup.cmd --plan to list any missing tools.' }
+            'deps' { throw 'Review the WinGet result and retry. Run Setup.cmd --plan to list any missing tools.' }
             default { throw 'Tray action failed. Check Windows Terminal and run Richy.cmd launcher status.' }
         }
     }
     switch ($job.kind) {
-        'tools' { Inspect-PC }
-        'deps' { Save-Profile }
+        'tools' { Update-RichyPath; Inspect-PC }
+        'deps' { Update-RichyPath; Save-Profile }
         'clone' {
             Start-Process -FilePath $env:ComSpec -WorkingDirectory $destination -ArgumentList '/d /c Setup.cmd'
             $win.Close()

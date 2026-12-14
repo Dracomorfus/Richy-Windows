@@ -1,0 +1,103 @@
+"""New tools must be usable from the same shell that installed them."""
+
+import os
+from unittest.mock import patch
+
+from test_workflow import Case, ROOT
+import providers
+import native
+
+
+class Discovery(Case):
+    target = "tool/setup"
+
+    def test_stale_shell_and_new_registry_entries(self):
+        original = self.tmp / "Current"
+        machine = self.tmp / "New Tools"
+        user = self.tmp / "New User Tools"
+        for directory in (original, machine, user):
+            directory.mkdir()
+        paths = native.tool_paths(
+            {"PATH": str(original)}, [str(machine), str(user), str(original), "relative", ""]
+        )
+        self.assertEqual(paths[:3], [str(original), str(machine), str(user)])
+        self.assertNotIn("relative", paths)
+        self.assertNotIn("", paths)
+        self.assertEqual(paths.count(str(original)), 1)
+
+    def test_windows_fallbacks(self):
+        local = self.tmp / "Local"
+        roaming = self.tmp / "Roaming"
+        apps = self.tmp / "Program Files"
+        env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming), "ProgramFiles": str(apps)}
+        folders = [
+            local / "Programs/GitHub CLI",
+            apps / "GitHub CLI",
+            local / "Programs/Git/cmd",
+            local / "Microsoft/WinGet/Links",
+            apps / "nodejs",
+            roaming / "npm",
+        ]
+        for folder in folders:
+            folder.mkdir(parents=True)
+        self.assertTrue(set(map(str, folders)) <= set(native.tool_paths(env, [])))
+
+    def test_manager_refreshes_after_install(self):
+        script = (ROOT / "_tools/Manager.ps1").read_text()
+        for action in ("tools", "deps"):
+            self.assertIn("'" + action + "' { Update-RichyPath", script)
+        self.assertNotIn("reopen Setup.cmd", script)
+
+    def test_packaged_codex_when_powershell_missing_from_path(self):
+        shell = self.tmp / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        shell.parent.mkdir(parents=True)
+        shell.touch()
+        package = self.tmp / "Windows Apps" / "Codex"
+        binary = package / "app/resources/codex.exe"
+        binary.parent.mkdir(parents=True)
+        binary.touch()
+        with (
+            patch.dict(os.environ, SystemRoot=str(self.tmp)),
+            patch.object(providers.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            run.return_value.stdout = str(package) + "\n"
+            self.assertEqual(providers.packaged_codex(), str(binary))
+            self.assertEqual(run.call_args.args[0][0], str(shell))
+            binary.unlink()
+            self.assertIsNone(providers.packaged_codex())
+
+    def test_launch_environment_finds_the_same_cli(self):
+        import harness
+
+        exe = self.tmp / "Packaged App/resources/codex.exe"
+        with patch.dict(os.environ, PATH=str(self.tmp), CODEX_THREAD_ID="old"):
+            with patch.object(harness, "locate", return_value=str(exe)) as locate:
+                args = ["codex", "--version"]
+                child = harness.resolve_launch(args)
+            self.assertEqual(args[0], str(exe))
+            self.assertIn(str(exe.parent), child["PATH"].split(os.pathsep))
+            self.assertNotIn("CODEX_THREAD_ID", child)
+            self.assertEqual(os.environ["PATH"], str(self.tmp))
+            locate.assert_called_once_with("codex")
+
+    def test_interactive_launch_preserves_client_and_session(self):
+        import harness
+
+        for client in ("codex", "claude"):
+            binary = str(self.tmp / "Client Folder" / (client + ".exe"))
+            with (
+                patch.object(native, "config", return_value={"github": "fixture"}),
+                patch.object(harness.connections, "read", return_value={"provider": client}),
+                patch.object(harness, "locate", return_value=binary),
+                patch.object(harness, "run_session", return_value=0) as start,
+                patch.object(os, "chdir"),
+                self.assertRaises(SystemExit) as exit_,
+            ):
+                harness.launch()
+            self.assertEqual(exit_.exception.code, 0)
+            argv, env = start.call_args.args
+            self.assertEqual(argv[0], binary)
+            self.assertEqual(argv[-1], harness.START)
+            if client == "claude":
+                self.assertEqual(argv[1:3], ["--session-id", env["RICHY_CHAT_ID"]])

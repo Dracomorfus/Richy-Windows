@@ -98,6 +98,7 @@ def main():
         "Richy.cmd",
         "Setup.cmd",
         "requirements-*.txt",
+        "_tools/WindowsPaths.txt",
         "_tools/**/*.py",
         "_tools/**/*.ps1",
         "_tools/**/*.cs",

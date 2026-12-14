@@ -13,13 +13,14 @@ if sys.version_info < (3, 12):
     sys.exit("Install Python 3.12 or newer for Windows junction support.")
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root / "_tools"))
-from native import home, atomic, local
+from native import home, atomic, local, refresh_path
 import subprocess
 
 for stream in (sys.stdin, sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
         stream.reconfigure(encoding="utf-8")
 
+refresh_path()
 clients = local() / "clients/node_modules/.bin"
 if clients.is_dir():
     os.environ["PATH"] = str(clients) + os.pathsep + os.environ.get("PATH", "")

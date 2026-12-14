@@ -34,8 +34,6 @@ def require_opencode():
 
 def command(settings, worker=False):
     binary = connections.client(settings.get("provider", "codex"))
-    if not locate(binary):
-        raise ValueError(f"Install {binary} with its Windows installer or choose another provider.")
     model = ["--model", settings["model"]] if settings.get("model") else []
     if binary == "codex":
         if worker:
@@ -77,6 +75,20 @@ def environment(binary):
         env.pop(key, None)
     if binary != "codex":
         env["RICHY_CHAT_ID"] = str(uuid4())
+    return env
+
+
+def resolve_launch(args):
+    """Launch by absolute path and make the same CLI visible to its child tools."""
+    client = args[0]
+    executable = locate(client)
+    if not executable:
+        raise ValueError(f"Missing {client}. Open Richy.cmd manage, choose Edit setup and install the client.")
+    env = environment(client)
+    args[0] = executable
+    directory = str(Path(executable).parent)
+    if Path(executable).is_absolute() and directory not in env.get("PATH", "").split(os.pathsep):
+        env["PATH"] = os.pathsep.join(filter(None, (env.get("PATH"), directory)))
     return env
 
 
@@ -132,10 +144,10 @@ def launch():
         raise ValueError("Run Richy.cmd setup first.")
     os.chdir(ROOT)
     args = command(connections.read(Path(__file__).resolve().parents[1]))
-    env = environment(args[0])
-    if args[0] == "claude":
+    client = args[0]
+    env = resolve_launch(args)
+    if client == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
-    args[0] = locate(args[0]) or args[0]
     raise SystemExit(run_session(args, env))
 
 

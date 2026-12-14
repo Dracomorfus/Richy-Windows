@@ -8,7 +8,7 @@ This is an independent Windows edition derived from [Richy-Omarchy](https://gith
 
 Use Windows 11 x64, a GitHub account and a dedicated data folder. **[Download the ZIP](https://github.com/Dracomorfus/Richy-Windows/archive/refs/heads/main.zip)**, choose **Extract All** in Explorer and double-click **Setup.cmd** inside the extracted folder. The native setup window opens with Windows PowerShell. Keep the terminal open until setup finishes.
 
-1. If prompted, choose **Install tools** and review the [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) prompts. Richy uses Git, GitHub CLI, Python 3.12+, Node.js and FFmpeg. If Windows needs to refresh PATH, close and reopen setup.
+1. If prompted, choose **Install tools** and review the [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) prompts. Richy uses Git, GitHub CLI, Python 3.12+, Node.js and FFmpeg. Richy reads the updated Windows PATH after each installation, so you can continue in the same window.
 2. For a ZIP download, choose **Download and continue** to clone the current public release from GitHub under `%LOCALAPPDATA%\Programs\Richy-Windows`. Setup opens in the new checkout. Keep that folder. If it already exists, open its trusted `Setup.cmd` directly.
 3. Choose **Sign in to GitHub** if GitHub CLI is signed out. Complete the prompts in the terminal and browser. Select a private folder such as `%USERPROFILE%\RichyData` outside the checkout. Changing the folder later leaves existing data where it is.
 4. Choose a client. Leave the model blank for its default or enter an exact model ID. Grok requires an `xai/grok-...` ID. Leave **Install missing tools** checked for a new machine. **Save and verify** checks GitHub and the data folder. The installer creates a private Python environment under `%LOCALAPPDATA%\RichyWindows\runtime` and installs the client locally if missing.
@@ -56,7 +56,19 @@ Choose or change a command-line client. The default launcher uses Codex. For a d
 | `opencode` | OpenCode 2.5+ in the 2.x series with standalone and mini commands | Select `--model provider/model` and use manual resume. |
 | `grok` | OpenCode with a configured xAI model | Use the exact `--model xai/grok-...` listed by your client. |
 
-Use `--model default` to remove a pinned model. Provider and model selections persist per clone. Client availability and authentication depend on your machine. `integrations --account` checks the client's reported status. `.\Richy.cmd integrations --probe` sends a small synthetic prompt from a temporary folder to verify a fresh reply. It can consume provider credit. Use `--provider NAME` and a supported `--model ID` to test a specific client. Richy can find the CLI included in the Windows Codex app even when it is absent from PATH.
+Use `--model default` to remove a pinned model. Provider and model selections persist per clone. Client availability and authentication depend on your machine. `integrations --account` checks the client's reported status. `.\Richy.cmd integrations --probe` sends a small synthetic prompt from a temporary folder to verify a fresh reply. It can consume provider credit. Use `--provider NAME` and a supported `--model ID` to test a specific client. Richy checks the current process, the saved Windows PATH, standard per-user installations and the CLI included in the Windows Codex app. It makes the selected client available to the session without editing the system PATH.
+
+If an older setup cannot find GitHub CLI or Codex, update the installed checkout. For a ZIP installation, use PowerShell in the following folder. Skip the pull if the checkout has local edits or points to an unexpected remote.
+
+```powershell
+Set-Location "$env:LOCALAPPDATA\Programs\Richy-Windows"
+git status --short --branch
+git remote -v
+git pull --ff-only
+.\Richy.cmd setup --check
+.\Richy.cmd integrations --account
+.\Richy.cmd start
+```
 
 ## Keyboard and tray
 

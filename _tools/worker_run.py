@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import signal
 import subprocess
-from providers import locate
 import threading
 
 import connections
@@ -150,10 +149,7 @@ def _interrupt_on_termination():
 def _execute(tree, prompt):
     lock_fd = os.environ.get("RICHY_WORKER_LOCK_FD")
     args = harness.command(connections.read(tree), worker=True)
-    import shutil
-
-    child_env = harness.environment(args[0])
-    args[0] = locate(args[0]) or args[0]
+    child_env = harness.resolve_launch(args)
     with _interrupt_on_termination():
         proc = subprocess.Popen(
             args,
