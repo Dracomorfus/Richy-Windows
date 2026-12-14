@@ -50,6 +50,38 @@ Choose or change a command-line client. The default launcher uses Codex. For a d
 
 Use `--model default` to remove a pinned model. Provider and model selections persist per clone. Client availability and authentication depend on your machine. `integrations --account` checks the client's reported status. `.\Richy.cmd integrations --probe` sends a small synthetic prompt from a temporary folder to verify a fresh reply. It can consume provider credit. Use `--provider NAME` and a supported `--model ID` to test a specific client. Richy can find the CLI included in the Windows Codex app even when it is absent from PATH.
 
+## Keyboard and tray
+
+The optional Richy tray gives you three ways into the same CLI. Run `.\Richy.cmd launcher menu` for a trial. It needs Windows Terminal (`wt.exe`), Windows PowerShell and a configured checkout. The launcher uses your chosen model and normal Richy start sequence. It leaves Windows Terminal profiles and existing key bindings alone.
+
+| Shortcut | Result |
+| --- | --- |
+| **Ctrl+Alt+Shift+R** | Start Richy immediately in a new Windows Terminal window |
+| **Ctrl+Alt+Space** | Show or dismiss the quick menu on the pointer's screen |
+| **Ctrl+Alt+Backtick** | Open the drop-down chat, minimize it or return to the same running session |
+| **Ctrl+M** in the menu | Choose a provider and model for future chats |
+| **↑ / ↓**, **Enter**, **Esc** | Navigate, run a command, go back or dismiss the menu |
+
+Use the key below Esc on a US keyboard for Backtick. The tray's **R** icon may be under hidden icons. Click it for the menu or right-click for direct actions and **Quit Richy tray**. Quitting releases the shortcuts. Running terminal sessions remain available on the taskbar.
+
+**Choose model** shows the current selection. Choose a provider, pick a recent model or type an ID, and select **Save for new chats**. Codex suggestions come from its local visible-model cache when available. Claude also offers aliases. OpenCode uses `provider/model` and Grok needs `xai/grok-...`. The selector saves your preference in the same clone used by `integrations`. Use `integrations --account` or `--probe` to check access. Saving doesn't close or change a running chat.
+
+```powershell
+.\Richy.cmd launcher install --startup
+.\Richy.cmd launcher status
+```
+
+The first command adds a Start menu link and runs the tray at sign-in for the current Windows user. Interactive setup also offers this choice. Use `launcher install` without `--startup` for just the Start menu link and the current session. `launcher stop` exits the tray, `launcher start` restarts it, and `launcher uninstall` removes the links created by this clone. Restart the tray after updating launcher files or switching data homes.
+
+If another app owns a key, Richy shows the conflict in the menu and leaves the other keys active. Assign another combination using two or three modifiers from Ctrl, Alt and Shift, followed by a letter, digit, Space or Backtick.
+
+```powershell
+.\Richy.cmd launcher configure --menu-key Ctrl+Shift+Space --dropdown-key Ctrl+Alt+D --new-key Ctrl+Alt+Shift+N
+.\Richy.cmd launcher reset
+```
+
+Keep the drop-down in its own single-tab window. Richy identifies it by its dedicated title. Renaming the tab or switching tabs can cause a later toggle to open another session. A minimized session is still running. Closing the terminal ends it. [Windows interaction design and testing](02_work/launcher.md) explains the decisions.
+
 ## Connect MCP
 
 Run `.\Richy.cmd setup --mcp-config` to print a ready-to-copy local server entry. Add `--desktop` to that command to include Windows UI, Show Me and browser tools. Merge only the printed server entry in the client. If the Codex CLI is on PATH, register the desktop-enabled server from the checkout with the following command instead.

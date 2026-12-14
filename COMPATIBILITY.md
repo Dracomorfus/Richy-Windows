@@ -11,6 +11,7 @@
 | Emulation | Windows-only lab using Docker Desktop, persistent disk, local RDP and explicit case exchange | Guest detection exercised. No nested install, boot or lifecycle tests. |
 | Platform integration | Richy.cmd, Setup.cmd and PowerShell for Windows | No Linux compositor, phone emulator, voice stack or upstream mirroring. Guided WinGet setup and optional tested updates from the trusted origin. Sign-in stays in each client. |
 | Background browser | Isolated Edge or Chrome, public GET learning and replay, visible login handoff | Local HTTP fixtures. No reuse of personal sessions or replay of writes. |
+| Quick menu and tray | Optional Windows Terminal, WPF, WinForms and RegisterHotKey | Use an unlocked Windows desktop. A local policy restricting Add-Type can prevent tray startup. The CLI is independent. |
 | Chat | Native model CLI via Richy.cmd start or local MCP in a compatible app | Live Codex reply tested. Claude, OpenCode and Grok still require live client verification. |
 
 ## Keeping this repository independent

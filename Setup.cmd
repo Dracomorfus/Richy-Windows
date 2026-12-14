@@ -48,6 +48,13 @@ if errorlevel 1 goto :error
 call Richy.cmd setup --check
 if errorlevel 1 goto :error
 echo Setup confirmed. Run Richy.cmd start to begin.
+if "%~1"=="" (
+    choice /M "Add Richy to Start and run the tray with global shortcuts at sign-in"
+    if not errorlevel 2 (
+        call :need wt.exe Microsoft.WindowsTerminal || goto :error
+        call Richy.cmd launcher install --startup || goto :error
+    )
+)
 popd
 exit /b 0
 :python

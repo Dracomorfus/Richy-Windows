@@ -100,6 +100,8 @@ def main():
         "requirements-*.txt",
         "_tools/**/*.py",
         "_tools/**/*.ps1",
+        "_tools/**/*.cs",
+        "_tools/**/*.xaml",
         "tests/**/*.py",
         ".agents/skills/*/SKILL.md",
         ".codex/hooks.json",

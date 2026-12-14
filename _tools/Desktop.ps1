@@ -72,7 +72,7 @@ foreach ($control in $tree) {
     if ($info.IsPassword) {continue}
     if ($r.action -eq 'controls') {
         if ($items.Count -ge 250) {break}
-        $items += @{id=$info.AutomationId; name=$info.Name; type=$info.ControlType.ProgrammaticName; enabled=$info.IsEnabled; focused=$info.HasKeyboardFocus; access=$info.AccessKey}
+        $items += @{id=$info.AutomationId; name=$info.Name; type=$info.ControlType.ProgrammaticName; enabled=$info.IsEnabled; offscreen=$info.IsOffscreen; focused=$info.HasKeyboardFocus; access=$info.AccessKey}
     } elseif (($r.id -or $r.name) -and (!$r.id -or $info.AutomationId -ceq $r.id) -and (!$r.name -or $info.Name -ceq $r.name)) {
         $found += $control
     }

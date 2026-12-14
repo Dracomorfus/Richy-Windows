@@ -20,3 +20,7 @@ Use MCPFS for workspace files. For visible UI use [Computer Use](../computer-use
 | Switch apps | Alt+Tab, then confirm the new foreground handle |
 
 Read the focused label before an action. Verify the selected item or changed control afterward. Keep host, lab and replay results separate.
+
+## Optional tray
+
+Check `.\Richy.cmd launcher status` for custom shortcuts and registration conflicts. Use `.\Richy.cmd launcher menu` to start the quick menu. Defaults are Ctrl+Alt+Space for the menu, Ctrl+Alt+Shift+R for a fresh CLI session and Ctrl+Alt+Backtick to summon or minimize the drop-down. Use Ctrl+M inside the menu for model selection. A model change applies to new sessions. Keep the drop-down in its own window. See [interaction checks](../../../02_work/launcher.md).

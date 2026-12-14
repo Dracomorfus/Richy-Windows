@@ -179,6 +179,109 @@ class Desktop(unittest.TestCase):
                 proc.terminate()
             proc.wait(timeout=10)
 
+    def test_launcher_shortcuts(self):
+        """Use real WScript links with both known folders redirected to the test directory."""
+        self.target = "tool/launcher"
+        text = (ROOT / "_tools/Links.ps1").read_text(encoding="utf8")
+        for folder in ("Programs", "Startup"):
+            source = "([Environment]::GetFolderPath('" + folder + "'))"
+            self.assertIn(source, text)
+            text = text.replace(source, "$env:RICHY_LOCAL")
+        self.assertNotIn("GetFolderPath", text)
+        entry = dict(root=str(ROOT), python=sys.executable, owner="fixture", menu="menu", start="start")
+
+        def invoke(**values):
+            return subprocess.run(
+                powershell(text),
+                input=json.dumps({**entry, **values}),
+                capture_output=True,
+                timeout=20,
+                encoding="utf8",
+                errors="replace",
+            )
+
+        menu = self.folder / "Richy.lnk"
+        login = self.folder / "Richy tray.lnk"
+        self.assertEqual(invoke(install=True, startup=True).returncode, 0)
+        self.assertTrue(menu.is_file() and login.is_file())
+        self.assertNotEqual(invoke(install=False, owner="other", startup=False).returncode, 0)
+        self.assertTrue(menu.is_file() and login.is_file())
+        self.assertEqual(invoke(install=True, startup=False).returncode, 0)
+        self.assertTrue(menu.is_file() and not login.exists())
+        self.assertEqual(invoke(install=False, startup=False).returncode, 0)
+        self.assertFalse(menu.exists())
+
+    def test_tray_and_model_menu(self):
+        """Only the temporary clone and data home participate. No clients, links or sign-ins."""
+        import shutil
+
+        self.target = "tool/launcher"
+        repo = self.folder / "Trial project"
+        tools = repo / "_tools"
+        tools.mkdir(parents=True)
+        for name in (
+            "launcher.py",
+            "native.py",
+            "connections.py",
+            "Launcher.xaml",
+            "Launcher.ps1",
+            "Launcher.cs",
+        ):
+            shutil.copyfile(ROOT / "_tools" / name, tools / name)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        data = self.folder / "Data"
+        (data / "MCPFS").mkdir(parents=True)
+        (self.folder / "machine.json").write_text(json.dumps(dict(home=str(data), github="fixture")))
+        env = dict(os.environ, RICHY_HOME=str(data), CODEX_HOME=str(self.folder / "codex"))
+
+        def tray(action):
+            proc = subprocess.run(
+                [sys.executable, str(tools / "launcher.py"), action],
+                cwd=repo,
+                capture_output=True,
+                timeout=35,
+                encoding="utf8",
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr[:300])
+            return json.loads(proc.stdout)
+
+        try:
+            info = tray("menu")
+            self.assertTrue(info["running"])
+            pid = info["pid"]
+            # Tool windows may have a hidden owner and no MainWindowHandle.
+            import ctypes
+            from ctypes import wintypes
+
+            user = ctypes.windll.user32
+            user.FindWindowExW.restype = wintypes.HWND
+            for _ in range(60):
+                handle = None
+                owner = wintypes.DWORD()
+                while True:
+                    handle = user.FindWindowExW(None, wintypes.HWND(handle), None, "Richy")
+                    if not handle:
+                        break
+                    user.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+                    if owner.value == pid and user.IsWindowVisible(wintypes.HWND(handle)):
+                        break
+                if handle:
+                    break
+                time.sleep(0.15)
+            self.assertTrue(handle, "No visible menu for this launcher process")
+
+            def controls():
+                out = cli("computer", "controls", "--pid", str(pid), "--hwnd", str(handle))
+                return {c["id"] for c in out["controls"] if not c["offscreen"]}
+
+            self.assertTrue({"NewChat", "DropChat", "Choose", "Workspace"} <= controls())
+            self.assertEqual(tray("models")["pid"], pid)
+            self.assertTrue({"Provider", "Model", "SaveModel"} <= controls())
+        finally:
+            self.assertFalse(tray("stop")["running"])
+            time.sleep(0.6)
+
     def test_show_reveal(self):
         file = self.folder / "Richy fixture.txt"
         file.write_text("Synthetic selection", encoding="utf-8")

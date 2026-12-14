@@ -28,6 +28,7 @@ if os.name == "nt" and runtime.exists() and Path(sys.executable).resolve() != ru
     sys.exit(subprocess.call([str(runtime), "-X", "utf8", str(root / "richy.py"), *sys.argv[1:]]))
 
 scripts = {
+    "launcher": "launcher",
     "update": "updater",
     "backup": "backup",
     "browser": "browser",

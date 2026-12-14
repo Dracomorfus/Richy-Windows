@@ -1,0 +1,115 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Richy" WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="Manual"
+        Width="462" SizeToContent="Height" ShowInTaskbar="False" Topmost="True"
+        FontFamily="Segoe UI" FontSize="15" UseLayoutRounding="True"
+        Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#162C32"/>
+    <SolidColorBrush x:Key="Muted" Color="#4E6266"/>
+    <SolidColorBrush x:Key="Paper" Color="#FCFCFA"/>
+    <SolidColorBrush x:Key="Line" Color="#C3CFCD"/>
+    <SolidColorBrush x:Key="Accent" Color="#03675E"/>
+    <SolidColorBrush x:Key="Soft" Color="#E3F2EE"/>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="12,9"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" CornerRadius="8" BorderThickness="2"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.72"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Glyph" TargetType="Path">
+      <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+      <Setter Property="StrokeThickness" Value="1.6"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+  </Window.Resources>
+  <Border BorderThickness="1" BorderBrush="{DynamicResource Line}" Padding="14,12">
+    <StackPanel>
+      <DockPanel Margin="9,0,0,12">
+        <Button x:Name="CloseMenu" DockPanel.Dock="Right" AutomationProperties.Name="Close" Content="Esc" FontSize="13" Padding="10,6"/>
+        <Border Width="34" Height="34" Margin="0,0,11,0" Background="{DynamicResource Accent}" CornerRadius="10">
+          <TextBlock Text="R" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Paper}"/>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Richy" FontWeight="SemiBold" FontSize="20"/>
+          <TextBlock x:Name="Current" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+      <StackPanel x:Name="Commands" KeyboardNavigation.DirectionalNavigation="Cycle">
+        <Button x:Name="NewChat" AutomationProperties.Name="New chat" Background="{DynamicResource Soft}">
+          <DockPanel>
+            <Path Style="{StaticResource Glyph}" Data="M2,10 H18 M10,2 V18"/>
+            <TextBlock x:Name="NewKey" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+            <TextBlock Text="New chat" FontWeight="SemiBold"/>
+          </DockPanel>
+        </Button>
+        <Button x:Name="DropChat" AutomationProperties.Name="Drop-down chat">
+          <DockPanel>
+            <Path Style="{StaticResource Glyph}" Data="M2,3 H18 V17 H2 Z M2,7 H18 M7,10 L10,13 13,10"/>
+            <TextBlock x:Name="DropKey" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+            <TextBlock Text="Drop-down chat"/>
+          </DockPanel>
+        </Button>
+        <Button x:Name="Choose" AutomationProperties.Name="Choose model">
+          <DockPanel>
+            <Path Style="{StaticResource Glyph}" Data="M10,2 L19,7 10,12 1,7 Z M1,11 L10,16 19,11"/>
+            <TextBlock Style="{StaticResource Hint}" DockPanel.Dock="Right" Text="Ctrl+M"/>
+            <TextBlock Text="Choose model"/>
+          </DockPanel>
+        </Button>
+        <Button x:Name="Workspace" AutomationProperties.Name="Open workspace">
+          <DockPanel>
+            <Path Style="{StaticResource Glyph}" Data="M1,4 H8 L10,6 H19 V17 H1 Z M1,8 H19"/>
+            <TextBlock Text="Open workspace"/>
+          </DockPanel>
+        </Button>
+        <Border Margin="8,10,8,4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="4,11,4,0">
+          <TextBlock x:Name="Tip" TextWrapping="Wrap" Style="{StaticResource Hint}"/>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="Models" Visibility="Collapsed" Margin="10,2">
+        <Label Content="_Provider" Target="{Binding ElementName=Provider}" Foreground="{DynamicResource Ink}"/>
+        <ComboBox x:Name="Provider" AutomationProperties.Name="Provider" Padding="8" Height="38"/>
+        <Label Content="_Model" Target="{Binding ElementName=Model}" Margin="0,8,0,0" Foreground="{DynamicResource Ink}"/>
+        <ComboBox x:Name="Model" AutomationProperties.Name="Model" Padding="8" Height="38" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="155"/>
+        <TextBlock x:Name="Format" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="3,6,0,10"/>
+        <DockPanel>
+          <Button x:Name="Back" Content="Back" DockPanel.Dock="Left" Margin="0,2,16,2"/>
+          <Button x:Name="SaveModel" Content="Save for new chats" HorizontalContentAlignment="Center"
+                  Background="{DynamicResource Soft}" FontWeight="SemiBold"/>
+        </DockPanel>
+      </StackPanel>
+      <TextBlock x:Name="Feedback" Visibility="Collapsed" TextWrapping="Wrap" Margin="12,8,12,2"
+                 FontSize="14" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+  </Border>
+</Window>
