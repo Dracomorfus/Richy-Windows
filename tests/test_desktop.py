@@ -179,6 +179,39 @@ class Desktop(unittest.TestCase):
                 proc.terminate()
             proc.wait(timeout=10)
 
+    def test_manager_setup_and_return(self):
+        """Render both real WPF views against a disposable local profile, with no external actions."""
+        self.target = "tool/manage"
+        source = (ROOT / "_tools/Manager.ps1").read_text(encoding="utf8")
+        event = "$win.Add_ContentRendered({ Inspect-PC })"
+        self.assertIn(event, source)
+        fixture = r"""
+$win.Add_ContentRendered({
+    try {
+        $script:prefs = @{ready=$false;provider='codex';model='';folder=$env:RICHY_HOME;github=''}
+        Show-Profile
+        if (!$ui.Form.IsVisible -or !$ui.Install.IsChecked) { throw 'Missing first-run form' }
+        $ui.Provider.SelectedIndex = 3
+        if ($ui.Format.Text -notlike '*xai/grok*') { throw 'Missing model hint' }
+        $script:prefs = @{ready=$true;provider='claude';model='sonnet';folder=$env:RICHY_HOME;github='fixture'}
+        Show-Profile
+        $win.UpdateLayout()
+        if (!$ui.Dashboard.IsVisible -or $ui.Selected.Text -notlike '*sonnet*') { throw 'Dashboard missing' }
+        $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)
+        $ui.Edit.RaiseEvent($click)
+        if ($ui.Install.IsChecked -or (Request).provider -ne 'claude') { throw 'Incorrect saved selection' }
+        $ui.Model.Text = 'temporary'
+        $ui.Cancel.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        if ($ui.Selected.Text -notlike '*sonnet*') { throw 'Cancel changed settings' }
+        [Console]::WriteLine('manager-ok')
+    } catch { [Console]::Error.WriteLine($_.Exception.Message) } finally { $win.Close() }
+})
+"""
+        result = subprocess.run(
+            powershell(source.replace(event, fixture)), cwd=ROOT, capture_output=True, timeout=30
+        )
+        self.assertIn(b"manager-ok", result.stdout, result.stderr[:400])
+
     def test_launcher_shortcuts(self):
         """Use real WScript links with both known folders redirected to the test directory."""
         self.target = "tool/launcher"

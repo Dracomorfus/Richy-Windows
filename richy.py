@@ -28,6 +28,7 @@ if os.name == "nt" and runtime.exists() and Path(sys.executable).resolve() != ru
     sys.exit(subprocess.call([str(runtime), "-X", "utf8", str(root / "richy.py"), *sys.argv[1:]]))
 
 scripts = {
+    "manage": "manager",
     "launcher": "launcher",
     "update": "updater",
     "backup": "backup",
@@ -48,6 +49,11 @@ scripts = {
     "computer": "computer",
 }
 if sys.argv[1:2] and sys.argv[1] in scripts:
+    if sys.argv[1] == "start" and os.name == "nt" and sys.stdin and sys.stdin.isatty():
+        from manager import configured
+
+        if not configured():
+            sys.exit(subprocess.call(["cmd.exe", "/d", "/c", "Setup.cmd"], cwd=root))
     if sys.argv[1] == "start":
         # Start the updated launcher in a fresh interpreter.
         result = subprocess.run([sys.executable, "-X", "utf8", str(root / "_tools/updater.py"), "startup"])

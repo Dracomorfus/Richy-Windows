@@ -5,14 +5,9 @@ set "INSTALL="
 set "PLAN="
 if /i "%~1"=="--install" set "INSTALL=1"
 if /i "%~1"=="--plan" set "PLAN=1"
-if not defined PLAN if not defined INSTALL if "%~1"=="" (
-    echo Richy for Windows - guided setup
-    echo Core tools are Git, GitHub CLI, Python 3.12+, Node, FFmpeg and a model client.
-    echo Optional services, backups, updates and virtual machines remain disabled.
-    choice /M "Install missing development tools and private Python libraries"
-    if not errorlevel 2 set "INSTALL=1"
-)
+if /i "%~1"=="--tools" set "INSTALL=1"
 set "PATH=%ProgramFiles%\Git\cmd;%ProgramFiles%\GitHub CLI;%ProgramFiles%\nodejs;%LOCALAPPDATA%\Programs\Python\Python313;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
+if "%~1"=="" goto :manager
 call :need git.exe Git.Git || goto :error
 call :need gh.exe GitHub.cli || goto :error
 call :python
@@ -33,30 +28,28 @@ if defined INSTALL (
     call :need npm.cmd OpenJS.NodeJS.LTS || goto :error
     call :need ffmpeg.exe Gyan.FFmpeg || goto :error
 )
+if /i "%~1"=="--tools" goto :success
 gh auth status --hostname github.com >nul 2>&1
 if errorlevel 1 (
     echo Sign in to your GitHub account before continuing.
     gh auth login --hostname github.com --web || goto :error
 )
-if defined INSTALL if "%~1"=="" (
-    call Richy.cmd setup --install --guide
-) else (
-    call Richy.cmd setup %*
-)
-if not defined INSTALL call Richy.cmd setup %*
+call Richy.cmd setup %*
 if errorlevel 1 goto :error
 call Richy.cmd setup --check
 if errorlevel 1 goto :error
 echo Setup confirmed. Run Richy.cmd start to begin.
-if "%~1"=="" (
-    choice /M "Add Richy to Start and run the tray with global shortcuts at sign-in"
-    if not errorlevel 2 (
-        call :need wt.exe Microsoft.WindowsTerminal || goto :error
-        call Richy.cmd launcher install --startup || goto :error
-    )
-)
+:success
 popd
 exit /b 0
+:manager
+powershell.exe -NoLogo -NoProfile -NonInteractive -STA -Command "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd '_tools\Manager.ps1'))))"
+if errorlevel 1 (
+    echo Richy Manager did not start. Run Setup.cmd --plan for diagnostics.
+    pause
+    goto :error
+)
+goto :success
 :python
 where py.exe >nul 2>&1
 if not errorlevel 1 (

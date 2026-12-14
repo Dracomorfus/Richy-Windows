@@ -6,9 +6,19 @@ This is an independent Windows edition derived from [Richy-Omarchy](https://gith
 
 ## First run
 
-**Windows Terminal is the main interface.** Run `.\Richy.cmd start` in PowerShell to chat through your chosen model client. For an app that supports local MCP servers, [connect Richy's tools](#connect-mcp). A connected app manages its own chat and sign-in. Startup checks, automatic updates and scheduled Drive sync run through the terminal launcher.
+Use Windows 11 x64, a GitHub account and a dedicated data folder. **[Download the ZIP](https://github.com/Dracomorfus/Richy-Windows/archive/refs/heads/main.zip)**, choose **Extract All** in Explorer and double-click **Setup.cmd** inside the extracted folder. The native setup window opens with Windows PowerShell. Keep the terminal open until setup finishes.
 
-Use Windows 11 x64, a GitHub account and a dedicated data folder outside the clone. Install Git first if needed with `winget install --id Git.Git --exact`. From PowerShell run the following commands.
+1. If prompted, choose **Install tools** and review the [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) prompts. Richy uses Git, GitHub CLI, Python 3.12+, Node.js and FFmpeg. If Windows needs to refresh PATH, close and reopen setup.
+2. For a ZIP download, choose **Download and continue** to clone the current public release from GitHub under `%LOCALAPPDATA%\Programs\Richy-Windows`. Setup opens in the new checkout. Keep that folder. If it already exists, open its trusted `Setup.cmd` directly.
+3. Choose **Sign in to GitHub** if GitHub CLI is signed out. Complete the prompts in the terminal and browser. Select a private folder such as `%USERPROFILE%\RichyData` outside the checkout. Changing the folder later leaves existing data where it is.
+4. Choose a client. Leave the model blank for its default or enter an exact model ID. Grok requires an `xai/grok-...` ID. Leave **Install missing tools** checked for a new machine. **Save and verify** checks GitHub and the data folder. The installer creates a private Python environment under `%LOCALAPPDATA%\RichyWindows\runtime` and installs the client locally if missing.
+5. Choose **Sign in to client** if needed, then **Start Richy** to chat in the CLI. **Add to Start and run at sign-in** enables the optional tray and shortcuts. Backups, sync, updates, telemetry and virtualization stay opt-in. Use Edge or Chrome for browser checks.
+
+Reopen **Manage Richy** from the tray’s right-click menu, double-click `Setup.cmd` in your checkout or run `.\Richy.cmd manage`. Use **Edit setup** to change the saved client or data folder and **Check setup** to recheck GitHub and the folder. A model sign-in is separate. **Remove tray** stops the tray and removes this copy’s Start and sign-in links. Existing chats and files remain available.
+
+### Terminal installation
+
+If you already have Git, clone directly and preview dependencies before opening the same window.
 
 ```powershell
 git clone https://github.com/Dracomorfus/Richy-Windows.git
@@ -17,9 +27,7 @@ cd Richy-Windows
 .\Setup.cmd
 ```
 
-The plan previews dependencies. The interactive setup offers to install missing Git, GitHub CLI, Python 3.12+, Node.js and FFmpeg using [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install). Accept the install option for the full guided flow. It creates a private Python environment under `%LOCALAPPDATA%\RichyWindows\runtime` and installs the chosen model client locally if missing. Use Microsoft Edge or Chrome for browser checks. If a newly installed program is missing from PATH, reopen the terminal and rerun setup.
-
-Sign in using GitHub CLI and the model client's own login. Choose a data folder such as `C:\Users\YOURNAME\RichyData`. Pick **none** to skip backups. GitHub identity and a data home are required even with all optional features disabled. Setup leaves virtualization alone.
+After installation, `.\Richy.cmd start` runs the main CLI. An interactive first start with no workspace opens the setup window. For a text-only guide, install the tools, sign in with `gh auth login`, then run `.\Richy.cmd setup --install --guide`. That route also offers optional backup connections. For apps that support local MCP servers, [connect Richy’s tools](#connect-mcp). The app manages its own chat and sign-in.
 
 For scripted installation use `.\Setup.cmd --install --provider codex --home "$env:USERPROFILE\RichyData"`. Put `--install` first. Append `--workspace` for the Google libraries. If you already manage dependencies, use `.\Richy.cmd setup --home PATH` inside the clone.
 

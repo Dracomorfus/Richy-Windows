@@ -226,6 +226,9 @@ $tray.ContextMenuStrip=$context
 [void]$context.Items.Add('Richy menu',$null,[EventHandler]{ Display-Menu })
 [void]$context.Items.Add('New chat',$null,[EventHandler]{ Action 2 })
 [void]$context.Items.Add('Drop-down chat',$null,[EventHandler]{ Action 3 })
+[void]$context.Items.Add('Manage Richy',$null,[EventHandler]{
+    Start-Process -FilePath $cfg.python -WorkingDirectory $cfg.root -ArgumentList '-X utf8 richy.py manage' -WindowStyle Hidden
+})
 [void]$context.Items.Add('Choose model',$null,[EventHandler]{ Action 4 })
 [void]$context.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 [void]$context.Items.Add('Quit Richy tray',$null,[EventHandler]{ Action 5 })

@@ -19,4 +19,6 @@ The coordinator runs `.\Richy.cmd test-use collect UUID`. Check the recorded ste
 
 Use the runtime installed by `Setup.cmd --install` and a locally installed Edge or Chrome. The offline suite uses an ephemeral loopback HTTP server, a headless profile, local Git fixtures and synthetic backup stores. It does not sign into providers or publish a backup. The frame test generates a tiny video when FFmpeg is available and checks the missing-tool path otherwise. Run `integrations --probe` separately for an authorized live model turn. Keep test credentials and regression evidence outside the repository.
 
+The desktop suite renders the first-run and returning Manager views with a temporary profile. It checks model hints, edit and cancel without invoking WinGet or logging in. For the complete setup flow, use a disposable Windows account, start Setup.cmd, confirm the chosen data folder and reopen with Richy.cmd manage.
+
 The desktop suite also opens the tray and model selector in a disposable checkout. Install Windows Terminal and enable its wt.exe alias before desktop testing. See [manual shortcut and session checks](../02_work/launcher.md).
