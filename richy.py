@@ -13,14 +13,24 @@ if sys.version_info < (3, 12):
     sys.exit("Install Python 3.12 or newer for Windows junction support.")
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root / "_tools"))
-from native import home, atomic
+from native import home, atomic, local
 import subprocess
 
 for stream in (sys.stdin, sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
         stream.reconfigure(encoding="utf-8")
 
+clients = local() / "clients/node_modules/.bin"
+if clients.is_dir():
+    os.environ["PATH"] = str(clients) + os.pathsep + os.environ.get("PATH","")
+runtime = local() / "runtime/Scripts/python.exe"
+if os.name=="nt" and runtime.exists() and Path(sys.executable).resolve()!=runtime.resolve():
+    sys.exit(subprocess.call([str(runtime),"-X","utf8",str(root/"richy.py"),*sys.argv[1:]]))
+
 scripts = {
+    "update":"updater",
+    "backup":"backup",
+    "browser":"browser",
     "workers": "workers",
     "state": "task_state",
     "improve": "improve",
@@ -37,6 +47,11 @@ scripts = {
     "computer": "computer",
 }
 if sys.argv[1:2] and sys.argv[1] in scripts:
+    if sys.argv[1] == "start":
+        # Start the updated launcher in a fresh interpreter.
+        result=subprocess.run([sys.executable,"-X","utf8",str(root/"_tools/updater.py"),"startup"])
+        if result.returncode:
+            print("Automatic update skipped. Check Richy.cmd update status.",file=sys.stderr)
     script = root / "_tools" / (scripts[sys.argv[1]] + ".py")
     sys.exit(subprocess.call([sys.executable, "-X", "utf8", str(script), *sys.argv[2:]]))
 parser = argparse.ArgumentParser(description=__doc__)

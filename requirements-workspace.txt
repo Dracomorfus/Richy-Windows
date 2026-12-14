@@ -1,0 +1,2 @@
+google-auth-oauthlib>=1.2.2,<2
+google-auth[requests]>=2.40,<3

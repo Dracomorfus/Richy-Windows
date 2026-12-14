@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import signal
 import subprocess
+from providers import locate
 import threading
 
 import connections
@@ -152,7 +153,7 @@ def _execute(tree, prompt):
     import shutil
 
     child_env = harness.environment(args[0])
-    args[0] = shutil.which(args[0]) or args[0]
+    args[0] = locate(args[0]) or args[0]
     with _interrupt_on_termination():
         proc = subprocess.Popen(
             args,

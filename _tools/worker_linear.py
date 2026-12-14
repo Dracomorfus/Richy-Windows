@@ -6,6 +6,7 @@ import queue
 import threading
 import shutil
 import subprocess
+from providers import locate
 import time
 
 
@@ -16,7 +17,7 @@ HEADING = "## Richy worker claims"
 class LinearSession:
     def __enter__(self):
         self.process = subprocess.Popen(
-            [shutil.which("codex") or "codex", "app-server", "--stdio"],
+            [locate("codex") or "codex", "app-server", "--stdio"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

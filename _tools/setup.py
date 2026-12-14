@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+from providers import locate
 import sys
 import connections
+import providers
 from native import ROOT, config, local, save
 
 
@@ -48,7 +50,28 @@ def main():
     p.add_argument("--verify", action="store_true", help="Check the selected account connections")
     p.add_argument("--mcp-config", action="store_true")
     p.add_argument("--desktop", action="store_true")
+    p.add_argument("--guide",action="store_true")
+    p.add_argument("--plan",action="store_true")
+    p.add_argument("--install",action="store_true")
+    p.add_argument("--workspace",action="store_true",help="Include optional Google Workspace libraries during installation")
+    p.add_argument("--login",action="store_true")
+    p.add_argument("--account",action="store_true")
+    p.add_argument("--probe",action="store_true",help="Send a small test prompt. May consume provider credit.")
     args = p.parse_args()
+    if args.plan:
+        print(json.dumps(providers.plan(args.provider or "codex"),indent=2))
+        return
+    if args.guide:
+        if not sys.stdin.isatty():
+            p.error("Guided setup requires a terminal.")
+        args.provider=input("Choose codex, claude, opencode or grok [codex] > ").strip() or "codex"
+        connections.client(args.provider)
+        args.model=input("Model ID (required for Grok, blank for default) > ").strip() or None
+        args.workspace=input("Install optional Google Workspace libraries? [y/N] > ").lower()=="y"
+        args.login=input("Open the model client's sign-in flow? [y/N] > ").lower()=="y"
+        args.account=args.login
+    if args.install and args.check or args.install and args.verify:
+        p.error("Install and verify in separate steps.")
     if args.verify:
         args.check = True
     if args.mcp_config:
@@ -67,6 +90,20 @@ def main():
             )
         )
         return
+    if args.install:
+        providers.install(args.provider or connections.read(ROOT).get("provider","codex"),args.workspace,args.langfuse)
+    if args.login or args.account or args.probe:
+        current = connections.read(ROOT)
+        selected = args.provider or current.get("provider","codex")
+        chosen = args.model or (current.get("model") if selected==current.get("provider","codex") else None)
+        if args.login:
+            providers.login(selected)
+        if args.account or args.probe:
+            profile = (providers.probe if args.probe else providers.status)(selected,chosen)
+            if not (args.install or args.guide or args.home):
+                print(json.dumps(profile,indent=2))
+                return
+            print(json.dumps(profile,indent=2))
     user = github()
     machine = config()
     raw = args.home or machine.get("home")
@@ -159,7 +196,7 @@ def main():
                 "verified_connections": verified,
                 **settings,
                 "provider_installed": bool(
-                    shutil.which(connections.client(settings.get("provider", "codex")))
+                    locate(connections.client(settings.get("provider", "codex")))
                 ),
                 "windows_vm": "opt-in",
             },

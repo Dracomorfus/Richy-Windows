@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from providers import locate
 import sys
 from uuid import uuid4
 
@@ -17,7 +18,7 @@ START = (
 
 
 def require_opencode():
-    result = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=15)
+    result = subprocess.run([shutil.which("opencode") or "opencode", "--version"], capture_output=True, text=True, timeout=15)
     version = result.stdout.strip().removeprefix("opencode ").lstrip("v").split(".")
     if (
         result.returncode
@@ -31,7 +32,7 @@ def require_opencode():
 
 def command(settings, worker=False):
     binary = connections.client(settings.get("provider", "codex"))
-    if not shutil.which(binary):
+    if not locate(binary):
         raise ValueError(f"Install {binary} with its Windows installer or choose another provider.")
     model = ["--model", settings["model"]] if settings.get("model") else []
     if binary == "codex":
@@ -87,7 +88,7 @@ def launch():
     env = environment(args[0])
     if args[0] == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
-    args[0] = shutil.which(args[0]) or args[0]
+    args[0] = locate(args[0]) or args[0]
     raise SystemExit(subprocess.call(args, env=env))
 
 
