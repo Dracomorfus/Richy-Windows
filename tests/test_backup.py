@@ -2,6 +2,7 @@
 
 import json
 import os
+from fixture_environment import environment
 from unittest.mock import patch, Mock
 from test_workflow import Case
 import backup
@@ -121,14 +122,14 @@ class Backups(Case):
         self.assertFalse(self.store.data)
         self.assertTrue(sync()["snapshot"])
         other = self.tmp / "second"
-        with patch.dict(os.environ, RICHY_HOME=str(other)):
+        with environment(RICHY_HOME=str(other)):
             self.assertEqual(sync()["download"], ["MCPFS/example.txt"])
             (other / "MCPFS/example.txt").write_text("new")
             self.assertTrue(sync()["snapshot"])
         self.assertTrue(sync()["download"])
         self.assertEqual(self.path.read_text(), "new")
         self.path.write_text("left")
-        with patch.dict(os.environ, RICHY_HOME=str(other)):
+        with environment(RICHY_HOME=str(other)):
             (other / "MCPFS/example.txt").write_text("right")
             sync()
         self.assertEqual(sync()["conflicts"], ["MCPFS/example.txt"])

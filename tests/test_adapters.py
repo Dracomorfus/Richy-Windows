@@ -1,5 +1,5 @@
 import json
-import os
+from fixture_environment import environment
 from pathlib import Path
 import subprocess
 import sys
@@ -20,7 +20,7 @@ class Worktree(TestCase):
     target = "tool/workers"
 
     def test_scoped_worker_and_recovery(self):
-        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {"RICHY_LOCAL": str(Path(d) / "W")}):
+        with tempfile.TemporaryDirectory() as d, environment(RICHY_LOCAL=str(Path(d) / "W")):
             repo = Path(d) / "src"
             repo.mkdir()
 

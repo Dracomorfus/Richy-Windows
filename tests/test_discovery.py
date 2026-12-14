@@ -1,6 +1,7 @@
 """New tools must be usable from the same shell that installed them."""
 
 import os
+from fixture_environment import environment
 from unittest.mock import patch
 
 from test_workflow import Case, ROOT
@@ -57,7 +58,7 @@ class Discovery(Case):
         binary.parent.mkdir(parents=True)
         binary.touch()
         with (
-            patch.dict(os.environ, SystemRoot=str(self.tmp)),
+            environment(SystemRoot=str(self.tmp)),
             patch.object(providers.subprocess, "run") as run,
         ):
             run.return_value.returncode = 0
@@ -71,7 +72,7 @@ class Discovery(Case):
         import harness
 
         exe = self.tmp / "Packaged App/resources/codex.exe"
-        with patch.dict(os.environ, PATH=str(self.tmp), CODEX_THREAD_ID="old"):
+        with environment(PATH=str(self.tmp), CODEX_THREAD_ID="old"):
             with patch.object(harness, "locate", return_value=str(exe)) as locate:
                 args = ["codex", "--version"]
                 child = harness.resolve_launch(args)
@@ -138,3 +139,32 @@ class Discovery(Case):
                 harness.resolve_launch(argv)
                 self.assertNotIn("--no-daemon", argv)
                 self.assertEqual(probe.call_count, int(path.startswith("app/")))
+
+    def test_empty_git_option_survives_fixture_cleanup(self):
+        import subprocess
+        import sys
+
+        # Supply the empty option at process creation, as desktop agents do.
+        env = os.environ.copy()
+        index = int(env.get("GIT_CONFIG_COUNT") or "0")
+        env["GIT_CONFIG_COUNT"] = str(index + 1)
+        env[f"GIT_CONFIG_KEY_{index}"] = "richy.fixture"
+        env[f"GIT_CONFIG_VALUE_{index}"] = ""
+        probe = """
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from fixture_environment import environment
+with environment(RICHY_HOME='test-only'):
+    pass
+print(subprocess.check_output(['git', 'config', '--get', 'richy.fixture']).strip() == b'')
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe, str(ROOT / "tests")],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[-300:])
+        self.assertEqual(result.stdout.strip(), b"True")

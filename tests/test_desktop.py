@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+from fixture_environment import environment
 from pathlib import Path
 import subprocess
 import sys
@@ -122,11 +123,7 @@ class Desktop(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.folder = Path(scratch.name)
-        from unittest.mock import patch
-
-        patcher = patch.dict(os.environ, {"RICHY_HOME": scratch.name, "RICHY_LOCAL": scratch.name})
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(environment(RICHY_HOME=scratch.name, RICHY_LOCAL=scratch.name))
 
     def test_computer_use(self):
         title = "Richy fixture " + uuid4().hex

@@ -1,7 +1,7 @@
 """Hotkeys and preferences are exercised without registering on the test host."""
 
 import json
-import os
+from fixture_environment import environment
 from pathlib import Path
 import subprocess
 from unittest.mock import patch
@@ -62,7 +62,7 @@ class Launcher(Case):
             self.assertEqual(connections.read(root), dict(tracker="linear", slots=3, langfuse=False))
 
     def test_local_model_suggestions(self):
-        with patch.dict(os.environ, CODEX_HOME=str(self.tmp)):
+        with environment(CODEX_HOME=str(self.tmp)):
             self.assertEqual(launcher.cached_models(), [])
             file = self.tmp / "models_cache.json"
             file.write_text(

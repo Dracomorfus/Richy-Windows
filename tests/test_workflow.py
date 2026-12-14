@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+from fixture_environment import environment
 from pathlib import Path
 import subprocess
 import sys
@@ -30,16 +31,13 @@ class Case(unittest.TestCase):
         self.tmp = Path(workspace.name)
         self.data = self.tmp / "Personal Home"
         (self.data / "MCPFS").mkdir(parents=True)
-        env = patch.dict(
-            os.environ,
-            {
-                "RICHY_LOCAL": str(self.tmp / "Machine"),
-                "RICHY_HOME": str(self.data),
-                "CODEX_THREAD_ID": str(uuid4()),
-            },
+        self.enterContext(
+            environment(
+                RICHY_LOCAL=str(self.tmp / "Machine"),
+                RICHY_HOME=str(self.data),
+                CODEX_THREAD_ID=str(uuid4()),
+            )
         )
-        env.start()
-        self.addCleanup(env.stop)
 
     def cli(self, *args, stdin="", ok=0, **env):
         r = subprocess.run(
