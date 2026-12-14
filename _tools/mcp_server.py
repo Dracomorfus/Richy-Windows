@@ -8,6 +8,7 @@ from pathlib import PureWindowsPath
 import subprocess
 import sys
 
+import browser
 from computer import ACTIONS, perform
 from native import ROOT, home
 from show_me import KINDS, show
@@ -78,8 +79,19 @@ DESKTOP = [
             "title": STR,
             "steps": {"type": "array", "items": STR},
             "interactive": {"type": "boolean"},
+            "preview": {"type": "boolean"},
+            **{k: STR for k in ("at", "note", "label", "value", "style")},
         },
-        ["kind"],
+    ),
+    tool(
+        "browser",
+        "Read an isolated page, open a URL, or learn and replay one public JSON GET. Sign-in opens the original URL for the user.",
+        {
+            "action": {"type": "string", "enum": list(browser.ACTIONS)},
+            **{k: STR for k in ("target", "name", "select", "click", "expect", "endpoint")},
+            "preview": {"type": "boolean"},
+        },
+        ["action"],
     ),
 ]
 
@@ -171,8 +183,15 @@ def call(name, args):
         return plan(hardware())
     if name == "computer_use":
         return perform(**args)
+    if name == "browser":
+        return browser.execute(**args)
     if name == "show_me":
-        if args["kind"] not in ("flow", "report", "url"):
+        args = args.copy()
+        kind = args.get("kind", "auto")
+        target = args.get("target", "")
+        if kind not in ("flow", "timeline", "find", "report", "url") and not (
+            kind == "auto" and (not target or target.lower().startswith(("https://", "http://")))
+        ):
             args["target"] = str(safe_path(args.get("target", "")))
         return show(**args)
     raise ValueError("Unknown tool")

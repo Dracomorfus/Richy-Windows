@@ -125,6 +125,9 @@ class Skills(TestCase):
     def test_vm(self):
         self.check("windows-vm", "vm down")
 
+    def test_browser(self):
+        self.check("background-browser", "browser learn")
+
     def test_show(self):
         self.check("show-me", "show reveal")
 

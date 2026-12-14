@@ -18,6 +18,13 @@ call :need gh.exe GitHub.cli || goto :error
 call :python
 if errorlevel 1 (
     call :package Python.Python.3.13 || goto :error
+    if defined PLAN (
+        call :need npm.cmd OpenJS.NodeJS.LTS
+        call :need ffmpeg.exe Gyan.FFmpeg
+        echo Install Python to inspect client and library requirements.
+        popd
+        exit /b 0
+    )
     call :python
     if errorlevel 1 goto :refresh
 )
@@ -71,7 +78,9 @@ echo Reopen your terminal after installation and rerun Setup.cmd. Python 3.12 or
 exit /b 1
 :plan
 call Richy.cmd setup %*
-exit /b %errorlevel%
+set "RC=%errorlevel%"
+popd
+exit /b %RC%
 :error
 popd
 exit /b 1

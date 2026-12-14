@@ -96,6 +96,8 @@ def main():
     for pattern in (
         "richy.py",
         "Richy.cmd",
+        "Setup.cmd",
+        "requirements-*.txt",
         "_tools/**/*.py",
         "_tools/**/*.ps1",
         "tests/**/*.py",

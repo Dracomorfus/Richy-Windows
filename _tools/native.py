@@ -52,7 +52,7 @@ def save(path, value):
 def ps(script, data=None, timeout=25):
     if sys.platform != "win32":
         raise OSError("Requires an interactive Windows desktop.")
-    if script not in {"Hardware.ps1", "Attention.ps1", "Desktop.ps1"}:
+    if script not in {"Protect.ps1", "Hardware.ps1", "Attention.ps1", "Desktop.ps1"}:
         raise ValueError("Unknown desktop operation")
     # Use fixed native commands. Dynamic arguments are JSON on stdin only.
     command = (ROOT / "_tools" / script).read_text(encoding="utf8")

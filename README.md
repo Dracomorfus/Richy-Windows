@@ -6,31 +6,38 @@ This is an independent Windows edition derived from [Richy-Omarchy](https://gith
 
 ## First run
 
-Use Windows 11 x64 with Git, GitHub CLI and Python 3.12 or later. A GitHub account and a dedicated, absolute **data home** are required. The basic runtime uses the Python standard library, Windows PowerShell and Windows UI Automation. Install missing tools from a PowerShell terminal, then reopen the terminal.
+**Windows Terminal is the main interface.** Run `.\Richy.cmd start` in PowerShell to chat through your chosen model client. For an app that supports local MCP servers, [connect Richy's tools](#connect-mcp). A connected app manages its own chat and sign-in. Startup checks, automatic updates and scheduled Drive sync run through the terminal launcher.
+
+Use Windows 11 x64, a GitHub account and a dedicated data folder outside the clone. Install Git first if needed with `winget install --id Git.Git --exact`. From PowerShell run the following commands.
 
 ```powershell
-winget install --id Git.Git -e
-winget install --id GitHub.cli -e
-winget install --id Python.Python.3.13 -e
+git clone https://github.com/Dracomorfus/Richy-Windows.git
+cd Richy-Windows
+.\Setup.cmd --plan
+.\Setup.cmd
 ```
 
-From the root of your Git checkout run the following. If using a source archive, extract it and run `git init -b main` first. Use a clone for updates and worker claims.
+The plan previews dependencies. The interactive setup offers to install missing Git, GitHub CLI, Python 3.12+, Node.js and FFmpeg using [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install). Accept the install option for the full guided flow. It creates a private Python environment under `%LOCALAPPDATA%\RichyWindows\runtime` and installs the chosen model client locally if missing. Use Microsoft Edge or Chrome for browser checks. If a newly installed program is missing from PATH, reopen the terminal and rerun setup.
+
+Sign in using GitHub CLI and the model client's own login. Choose a data folder such as `C:\Users\YOURNAME\RichyData`. Pick **none** to skip backups. GitHub identity and a data home are required even with all optional features disabled. Setup leaves virtualization alone.
+
+For scripted installation use `.\Setup.cmd --install --provider codex --home "$env:USERPROFILE\RichyData"`. Put `--install` first. Append `--workspace` for the Google libraries. If you already manage dependencies, use `.\Richy.cmd setup --home PATH` inside the clone.
 
 ```powershell
-.\Setup.cmd --home "$env:USERPROFILE\RichyData"
+.\Richy.cmd setup --check
 .\Richy.cmd skills
 .\Richy.cmd regress --offline
 .\Richy.cmd show report
 ```
 
-Setup opens GitHub CLI sign-in if needed. Omitting `--home` prompts for a path. For scripted setup with an existing GitHub session use `.\Richy.cmd setup --home PATH`. The setup checks the signed-in account with a read-only API request. The GitHub token stays with the CLI. A standalone data home is mandatory even when issues, traces and sync are all disabled. Setup leaves virtualization alone.
-
 ## Start an agent
 
-Install and authenticate your chosen command-line client. The default launcher uses Codex. For a different client select a provider once, then start a new session from the repository.
+Choose or change a command-line client. The default launcher uses Codex. For a different client select a provider once, then start a new session from the repository.
 
 ```powershell
 .\Richy.cmd integrations --provider codex
+.\Richy.cmd integrations --login
+.\Richy.cmd integrations --account
 .\Richy.cmd start
 ```
 
@@ -41,11 +48,11 @@ Install and authenticate your chosen command-line client. The default launcher u
 | `opencode` | OpenCode 2.5+ in the 2.x series with standalone and mini commands | Select `--model provider/model` and use manual resume. |
 | `grok` | OpenCode with a configured xAI model | Use the exact `--model xai/grok-...` listed by your client. |
 
-Use `--model default` to remove a pinned model. Provider and model selections persist per clone. Client availability and authentication depend on your machine. The Windows regression suite exercises argument generation with simulated providers. A live provider turn is a separate check.
+Use `--model default` to remove a pinned model. Provider and model selections persist per clone. Client availability and authentication depend on your machine. `integrations --account` checks the client's reported status. `.\Richy.cmd integrations --probe` sends a small synthetic prompt from a temporary folder to verify a fresh reply. It can consume provider credit. Use `--provider NAME` and a supported `--model ID` to test a specific client. Richy can find the CLI included in the Windows Codex app even when it is absent from PATH.
 
 ## Connect MCP
 
-Run `.\Richy.cmd setup --mcp-config` to print a ready-to-copy local server entry. Add `--desktop` to that command to include Windows UI and Show Me. Merge only the printed server entry in the client. If using the Codex CLI, register the desktop-enabled server from the checkout with the following command instead.
+Run `.\Richy.cmd setup --mcp-config` to print a ready-to-copy local server entry. Add `--desktop` to that command to include Windows UI, Show Me and browser tools. Merge only the printed server entry in the client. If the Codex CLI is on PATH, register the desktop-enabled server from the checkout with the following command instead.
 
 ```powershell
 $runtime = (.\Richy.cmd setup --mcp-config | ConvertFrom-Json).mcpServers.'richy-windows'.command
@@ -61,6 +68,26 @@ Restart the client and test `files_list`. Use `computer_use` with `action=window
 | `state_get`, `state_set`, `resume` | Sourced corrections and the current chat packet. If the process has no chat identity, resume returns unbound. |
 | `github_issue`, `vm_plan` | Read one issue with GitHub CLI, or inspect Windows hardware without starting Docker. |
 | `computer_use`, `show_me` | Opt-in [Windows UI Automation](.agents/skills/computer-use/SKILL.md), window screenshots and [native presentations](.agents/skills/show-me/SKILL.md). |
+| `browser` | Opt-in [headless browsing and public API learning](.agents/skills/background-browser/SKILL.md). |
+
+## Show a result or work in the background
+
+Ask **“Show me the page you just made.”** Richy opens that page directly. A bare `show` picks the newest HTML in MCPFS or generated views. Name the file explicitly if several projects are active. Use `--preview` to suppress opening a window.
+
+```powershell
+.\Richy.cmd show https://example.org/
+.\Richy.cmd show .\index.html
+.\Richy.cmd show .\notes.md
+.\Richy.cmd show find proposal.pdf
+.\Richy.cmd show timeline --steps Design Build Verify
+.\Richy.cmd show chart metrics.csv --interactive
+.\Richy.cmd show frame clip.mp4 --at 00:00:12
+.\Richy.cmd browser read https://example.org/ --select h1
+```
+
+Background reads use a fresh headless Edge or Chrome session. A login prompt or HTTP 401/403 hands the original URL to the default browser for the user. The isolated session cannot inherit sign-in. Browser commands support a single exact-text `--click`, CSS selection and `--expect` for delayed content. Use only read-only controls on approved pages.
+
+For a public catalog that loads JSON, try `.\Richy.cmd browser learn https://example.org/catalog --name products` with your actual URL. If several candidates appear, repeat with `--endpoint /api/products`. `browser run products` checks the saved structure and returns fresh data. `browser list` lists recipes and `browser forget products` removes one. Learning accepts an observed same-origin HTTPS GET that also works anonymously, excluding query strings, session cookies, redirects and sensitive fields. Loopback HTTP is supported for tests. Only the public endpoint and field structure are stored locally. A structural change requires explicit review and relearning.
 
 ## Daily work
 
@@ -86,19 +113,52 @@ Chat IDs normally come from your agent. For a manual PowerShell trial set `$env:
 
 Here `HOME` means the data home selected during setup. For disposable tests only, set `RICHY_HOME` and `RICHY_LOCAL` to separate private directories.
 
-## Google Drive sync
+## Optional backups and restore
 
-This optional adapter uses an existing **Google Drive for desktop** folder. Choose a dedicated private folder on each machine and let Drive finish downloading it. Prefer mirrored, locally available files. Your data is stored as ordinary files visible to anyone with access to that Drive folder. Never put secrets there.
+`.\Richy.cmd backup status` shows what's enabled. Connecting a destination does not upload files. Each save creates a separate encrypted snapshot, then downloads it to verify the bytes. Use a long unique passphrase and keep it in a password manager. Recovery requires the passphrase even on a new machine.
+
+Snapshots include MCPFS, state, checkpoints, memory entries and selected model and worker-slot preferences. They use scrypt and AES-256-GCM. The file limit is 23 MiB total, with a 32 MiB serialized limit. Dotfiles, common credential filenames, keys and temporary files are skipped. Keep secrets outside these folders. Third-party login credentials, VM disks, browser recipes, runtime files and repository history are outside the backup scope. Old snapshots remain until you manage them at the provider.
+
+### Separate private GitHub repository
 
 ```powershell
-.\Richy.cmd setup --drive "G:\My Drive\RichySync"
-.\Richy.cmd sync
-.\Richy.cmd sync --apply
+.\Richy.cmd backup connect github --repo richy-backup-work --create
+.\Richy.cmd backup save github
+.\Richy.cmd backup list github
+.\Richy.cmd backup restore github SNAPSHOT_NAME --into "$env:USERPROFILE\RichyRecovered"
 ```
 
-Use the path your machine actually mounts. The first command selects a location, the second previews the transfer, and the third applies it. Work on one machine at a time. Wait for the Drive client to finish, then repeat the preview and apply steps on the other machine. The adapter verifies the local mirror only. It cannot confirm cloud delivery.
+Replace `SNAPSHOT_NAME` with a listed filename. Omit `--create` on another machine using the same account and repository. Richy checks the owner, private visibility, dedicated backup marker and repository identity. Never use this repository as the project origin. GitHub backups are manual. `backup disconnect github` removes the local connection.
 
-Only MCPFS, shared state, handoff records and memory entries are eligible. Dot files, lock files and common key formats are skipped. Changes on both sides or one-sided deletions stop the sync. Resolve both copies manually. No deletion is propagated. Disable with `.\Richy.cmd setup --drive off`. Save VM disks, credentials and unrelated files elsewhere.
+Restore always requires a new folder outside the active home and source tree. Check the restored files before switching. To use the verified copy as your home with restored preferences in one step, append `--activate` to the restore command. Activation leaves the previous folder intact and disables automatic sync. Restart Richy after switching.
+
+### Google Workspace Drive
+
+Only a managed Google Workspace identity can enable automatic sync. In your Google Cloud project enable Drive API and create a Desktop OAuth client. Keep the JSON outside the data home. Use the same project, account and passphrase on each machine. Richy verifies the [Google account and hosted domain](https://developers.google.com/identity/openid-connect/openid-connect) and requests [per-file Drive access](https://developers.google.com/workspace/drive/api/guides/api-specific-auth). Your domain administrator may need to approve the app.
+
+```powershell
+.\Setup.cmd --install --workspace
+.\Richy.cmd backup connect workspace --client C:\Private\desktop.json --domain example.org
+.\Richy.cmd backup sync
+.\Richy.cmd backup sync --apply
+.\Richy.cmd backup auto on
+```
+
+Review the preview before applying it. With auto on, `Richy.cmd start` syncs files at launch, every 15 minutes while the session runs and on normal exit. No service runs after exit. Work on one machine at a time. Conflicting edits, one-sided deletions and diverging snapshots stop synchronization for review. No deletion is propagated. Model preferences are restored explicitly, outside automatic file sync.
+
+Use `backup save workspace`, `backup list workspace` and `backup restore workspace SNAPSHOT_NAME --into PATH` for manual snapshots and recovery. OAuth credentials and the optional remembered passphrase are protected for the current Windows user via DPAPI. `backup auto off` removes the remembered passphrase. `backup disconnect workspace` removes local access and leaves remote snapshots in place.
+
+Earlier releases supported `Richy.cmd sync` for manual plaintext folder transfers. This legacy command never runs automatically or verifies an account. Disable the old folder binding with `.\Richy.cmd setup --drive off` before moving to encrypted Workspace sync.
+
+## Tested updates
+
+```powershell
+.\Richy.cmd update check
+.\Richy.cmd update apply
+.\Richy.cmd update status
+```
+
+Only trust origins whose code you are willing to run. `update enable` opts into daily checks on `Richy.cmd start` for the configured origin's main branch. `update disable` turns them off. A clean checkout, fast-forward and temporary offline regression pass are required. Candidate tests run under your Windows account with isolated data folders. They are not a security sandbox. Failed post-install checks trigger rollback. Use `update rollback` to return to the previous revision and hold that update. Changes to origin require renewed opt-in. If a candidate requires new dependencies, review them before installing and retrying.
 
 ## Your own repository
 
@@ -127,6 +187,6 @@ On a **physical Windows 11 PC only**, review [Windows lab setup](.agents/skills/
 
 ## Verification scope
 
-The initial port was exercised on Windows 11 with Python 3.13 and Windows PowerShell 5.1. Verified operations include the real desktop fixture, Explorer selection, compaction replay, local Git claims and conflict detection. Drive folder exchange and optional service responses have local tests. A live cloud round trip, authenticated model sessions and physical-host Docker lifecycle still need separate checks. See [workflow compatibility](COMPATIBILITY.md).
+The initial port was exercised on Windows 11 with Python 3.13 and Windows PowerShell 5.1. Verified operations include the real desktop fixture, Explorer selection, compaction replay, local Git claims and conflict detection. A live Codex reply and Windows user encryption round trip were verified. Backup, sync and rollback tests use disposable stores. Live cloud transfers, other authenticated models and the physical-host Docker lifecycle need separate checks. See [workflow compatibility](COMPATIBILITY.md).
 
 Original code is available under [MIT](LICENSE). Bundled skills retain their own license files.

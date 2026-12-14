@@ -29,14 +29,24 @@ def index(root):
             return
         for p in folder.iterdir():
             ordinary(p)
-            if p.name.startswith(".") or p.suffix.lower() in {
-                ".lock",
-                ".tmp",
-                ".key",
-                ".pem",
-                ".pfx",
-                ".env",
-            }:
+            if (
+                p.name.startswith(".")
+                or p.name.lower().startswith(
+                    ("client_secret", "credentials.", "secrets.", "token.", "cookies.")
+                )
+                or p.suffix.lower()
+                in {
+                    ".dpapi",
+                    ".p12",
+                    ".kdbx",
+                    ".lock",
+                    ".tmp",
+                    ".key",
+                    ".pem",
+                    ".pfx",
+                    ".env",
+                }
+            ):
                 continue
             if p.is_dir():
                 visit(p)

@@ -21,3 +21,6 @@ __pycache__/
 MCPFS/
 state/
 *.log
+*.richy
+*.dpapi
+client_secret*.json

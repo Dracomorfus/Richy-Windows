@@ -18,7 +18,9 @@ START = (
 
 
 def require_opencode():
-    result = subprocess.run([shutil.which("opencode") or "opencode", "--version"], capture_output=True, text=True, timeout=15)
+    result = subprocess.run(
+        [shutil.which("opencode") or "opencode", "--version"], capture_output=True, text=True, timeout=15
+    )
     version = result.stdout.strip().removeprefix("opencode ").lstrip("v").split(".")
     if (
         result.returncode
@@ -78,6 +80,51 @@ def environment(binary):
     return env
 
 
+def run_session(args, env):
+    from native import local, ROOT
+    import threading
+
+    stop = threading.Event()
+    enabled = local() / "vaults/auto.dpapi"
+
+    def sync_once():
+        if not enabled.is_file():
+            return
+        try:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-X",
+                    "utf8",
+                    str(ROOT / "_tools/backup.py"),
+                    "sync",
+                    "--apply",
+                    "--background",
+                ],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=240,
+            )
+            if result.returncode:
+                print("Workspace sync paused. Review Richy.cmd backup sync.", file=sys.stderr)
+        except (OSError, subprocess.SubprocessError):
+            print("Workspace sync unavailable.", file=sys.stderr)
+
+    def interval():
+        while not stop.wait(900):
+            sync_once()
+
+    sync_once()
+    thread = threading.Thread(target=interval, daemon=True)
+    thread.start()
+    try:
+        return subprocess.call(args, env=env)
+    finally:
+        stop.set()
+        thread.join()
+        sync_once()
+
+
 def launch():
     from native import config, home, ROOT
 
@@ -89,7 +136,7 @@ def launch():
     if args[0] == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
     args[0] = locate(args[0]) or args[0]
-    raise SystemExit(subprocess.call(args, env=env))
+    raise SystemExit(run_session(args, env))
 
 
 if __name__ == "__main__":

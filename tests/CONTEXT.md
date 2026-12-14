@@ -14,3 +14,7 @@ Use a disposable case and check the outcome on the intended Windows session. The
 On the host stage a precise test using `.\Richy.cmd test-use send --steps "Select example.txt in Explorer and read its file name" --expect "example.txt"`. Exit 3 means pending. Provide the fixture in the dedicated exchange. An operator or guest tester reads the case request, performs the steps and runs `.\Richy.cmd test-use reply PATH_TO_REQUEST_JSON --observed "example.txt" --actions "Selected the file and read the selected name"` in the guest.
 
 The coordinator runs `.\Richy.cmd test-use collect UUID`. Check the recorded steps and actual result. Collection checks the case nonce, exact observation and nonempty actions. The nonce correlates a trusted tester's report with a case. It does not independently prove an action happened. Retry with a fresh ID. No shared file runs automatically.
+
+## Dependencies and isolation
+
+Use the runtime installed by `Setup.cmd --install` and a locally installed Edge or Chrome. The offline suite uses an ephemeral loopback HTTP server, a headless profile, local Git fixtures and synthetic backup stores. It does not sign into providers or publish a backup. The frame test generates a tiny video when FFmpeg is available and checks the missing-tool path otherwise. Run `integrations --probe` separately for an authorized live model turn. Keep test credentials and regression evidence outside the repository.

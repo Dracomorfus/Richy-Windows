@@ -50,26 +50,37 @@ def main():
     p.add_argument("--verify", action="store_true", help="Check the selected account connections")
     p.add_argument("--mcp-config", action="store_true")
     p.add_argument("--desktop", action="store_true")
-    p.add_argument("--guide",action="store_true")
-    p.add_argument("--plan",action="store_true")
-    p.add_argument("--install",action="store_true")
-    p.add_argument("--workspace",action="store_true",help="Include optional Google Workspace libraries during installation")
-    p.add_argument("--login",action="store_true")
-    p.add_argument("--account",action="store_true")
-    p.add_argument("--probe",action="store_true",help="Send a small test prompt. May consume provider credit.")
+    p.add_argument("--guide", action="store_true")
+    p.add_argument("--plan", action="store_true")
+    p.add_argument("--install", action="store_true")
+    p.add_argument(
+        "--workspace",
+        action="store_true",
+        help="Include optional Google Workspace libraries during installation",
+    )
+    p.add_argument("--login", action="store_true")
+    p.add_argument("--account", action="store_true")
+    p.add_argument(
+        "--probe", action="store_true", help="Send a small test prompt. May consume provider credit."
+    )
     args = p.parse_args()
     if args.plan:
-        print(json.dumps(providers.plan(args.provider or "codex"),indent=2))
+        print(json.dumps(providers.plan(args.provider or "codex"), indent=2))
         return
     if args.guide:
         if not sys.stdin.isatty():
             p.error("Guided setup requires a terminal.")
-        args.provider=input("Choose codex, claude, opencode or grok [codex] > ").strip() or "codex"
+        args.provider = input("Choose codex, claude, opencode or grok [codex] > ").strip() or "codex"
         connections.client(args.provider)
-        args.model=input("Model ID (required for Grok, blank for default) > ").strip() or None
-        args.workspace=input("Install optional Google Workspace libraries? [y/N] > ").lower()=="y"
-        args.login=input("Open the model client's sign-in flow? [y/N] > ").lower()=="y"
-        args.account=args.login
+        args.model = input("Model ID (required for Grok, blank for default) > ").strip() or None
+        backup_choice = (
+            input("Optional backup destination [none/github/workspace] > ").strip().lower() or "none"
+        )
+        if backup_choice not in ("none", "github", "workspace"):
+            p.error("Choose none, github or workspace")
+        args.workspace = args.workspace or backup_choice == "workspace"
+        args.login = input("Open the model client's sign-in flow? [y/N] > ").lower() == "y"
+        args.account = args.login
     if args.install and args.check or args.install and args.verify:
         p.error("Install and verify in separate steps.")
     if args.verify:
@@ -91,19 +102,27 @@ def main():
         )
         return
     if args.install:
-        providers.install(args.provider or connections.read(ROOT).get("provider","codex"),args.workspace,args.langfuse)
+        providers.install(
+            args.provider or connections.read(ROOT).get("provider", "codex"), args.workspace, args.langfuse
+        )
     if args.login or args.account or args.probe:
         current = connections.read(ROOT)
-        selected = args.provider or current.get("provider","codex")
-        chosen = args.model or (current.get("model") if selected==current.get("provider","codex") else None)
+        selected = args.provider or current.get("provider", "codex")
+        chosen = args.model or (
+            current.get("model") if selected == current.get("provider", "codex") else None
+        )
+        if chosen == "default":
+            chosen = None
+        if args.probe and selected == "grok" and not (chosen or "").startswith("xai/grok-"):
+            raise ValueError("Choose an explicit xai/grok-... model before testing Grok.")
         if args.login:
             providers.login(selected)
         if args.account or args.probe:
-            profile = (providers.probe if args.probe else providers.status)(selected,chosen)
+            profile = (providers.probe if args.probe else providers.status)(selected, chosen)
             if not (args.install or args.guide or args.home):
-                print(json.dumps(profile,indent=2))
+                print(json.dumps(profile, indent=2))
                 return
-            print(json.dumps(profile,indent=2))
+            print(json.dumps(profile, indent=2))
     user = github()
     machine = config()
     raw = args.home or machine.get("home")
@@ -195,14 +214,33 @@ def main():
                 **machine,
                 "verified_connections": verified,
                 **settings,
-                "provider_installed": bool(
-                    locate(connections.client(settings.get("provider", "codex")))
-                ),
+                "provider_installed": bool(locate(connections.client(settings.get("provider", "codex")))),
                 "windows_vm": "opt-in",
             },
             indent=2,
         )
     )
+
+    if args.guide and backup_choice != "none":
+        options = ["connect", backup_choice]
+        if backup_choice == "github":
+            repo = input("Dedicated private repository name (richy-backup-NAME, blank to skip) > ").strip()
+            if not repo:
+                return
+            options.extend(["--repo", repo])
+            if input("Create this new private repository? [y/N] > ").lower() == "y":
+                options.append("--create")
+            elif input("Connect an existing Richy backup repository with this name? [y/N] > ").lower() != "y":
+                return
+        else:
+            client = input("Google Desktop OAuth JSON file (blank to skip) > ").strip().strip('"')
+            if not client:
+                return
+            options.extend(["--client", client, "--domain", input("Managed Workspace domain > ").strip()])
+        subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "richy.py"), "backup", *options], check=True)
+        print(
+            "Connected. No upload scheduled. To save a snapshot, run Richy.cmd backup save " + backup_choice
+        )
 
 
 if __name__ == "__main__":

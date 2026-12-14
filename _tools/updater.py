@@ -1,4 +1,5 @@
 """Preview and test origin/main. Opt-in daily checks activate only on a fresh launcher start."""
+
 import argparse
 from contextlib import contextmanager
 from native import fcntl
@@ -58,31 +59,45 @@ def enabled(root):
 def origin(root):
     # Never store credential-bearing URLs. Local mirrors also support offline deployments.
     url = git(root, "remote", "get-url", "--all", "origin")
-    if not (re.fullmatch(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
-                         r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+/?", url)
-            or (Path(url).is_absolute() and url.isprintable() and Path(url).is_dir())):
+    if not (
+        re.fullmatch(
+            r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+            r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+/?",
+            url,
+        )
+        or (Path(url).is_absolute() and url.isprintable() and Path(url).is_dir())
+    ):
         raise ValueError("Use a single GitHub HTTPS or SSH origin without tokens, or a local Git mirror.")
     return url
 
 
-def configure(root,enable):
-    data=state(root)
+def configure(root, enable):
+    data = state(root)
     if enable:
         guard(root)
-        data["source"]=origin(root)
+        data["source"] = origin(root)
     else:
-        data.pop("source",None)
-    for key in ("pending","last_check"):
-        data.pop(key,None)
-    save(root,data)
-    return {"automatic":enable}
+        data.pop("source", None)
+    for key in ("pending", "last_check"):
+        data.pop(key, None)
+    save(root, data)
+    return {"automatic": enable}
 
 
 def guard(root, expected=None):
     d = directory(root)
     if git(root, "branch", "--show-current") != "main" or any(
-            (d / path).exists() for path in ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD",
-                                             "rebase-merge", "rebase-apply", "sequencer", "index.lock")):
+        (d / path).exists()
+        for path in (
+            "MERGE_HEAD",
+            "REVERT_HEAD",
+            "CHERRY_PICK_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+            "sequencer",
+            "index.lock",
+        )
+    ):
         raise ValueError("Finish Git operations and switch to main before updating.")
     if git(root, "status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignore-submodules=none"):
         raise ValueError("Working tree has changes. Keep or commit your work before updating.")
@@ -97,19 +112,31 @@ def protect(root, old, new):
     for filename in git(root, "diff", "--name-only", "--no-renames", "-z", old, new).split("\0"):
         if not filename:
             continue
-        if (filename.lower().startswith(PRIVATE + ("mcpfs/", "state/")) or filename.split("/")[-1] == ".env"
-                or (filename.startswith(".codex/") and filename != ".codex/hooks.json")):
+        if (
+            filename.lower().startswith(PRIVATE + ("mcpfs/", "state/"))
+            or filename.split("/")[-1] == ".env"
+            or (filename.startswith(".codex/") and filename != ".codex/hooks.json")
+        ):
             raise ValueError("Update touches private runtime files.")
-    for filename in git(root, "diff", "--name-only", "--diff-filter=A", "--no-renames",
-                        "-z", old, new).split("\0"):
+    for filename in git(root, "diff", "--name-only", "--diff-filter=A", "--no-renames", "-z", old, new).split(
+        "\0"
+    ):
         if filename and os.path.lexists(root / filename):
             raise ValueError("Update would replace a local file.")
 
 
 def preview(root):
     old = git(root, "rev-parse", "HEAD")
-    git(root, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
-        "origin", "+refs/heads/main:" + LATEST, timeout=120)
+    git(
+        root,
+        "fetch",
+        "--no-tags",
+        "--no-recurse-submodules",
+        "--no-write-fetch-head",
+        "origin",
+        "+refs/heads/main:" + LATEST,
+        timeout=120,
+    )
     new = git(root, "rev-parse", LATEST)
     if new == old:
         return dict(status="current", commit=old)
@@ -117,14 +144,24 @@ def preview(root):
         git(root, "merge-base", "--is-ancestor", old, new)
     except ValueError as exc:
         raise ValueError("origin/main is not a fast-forward. Review local commits manually.") from exc
-    return dict(status="available", base=old, target=new,
-                changes=git(root, "log", "-n", "20", "--format=%h %s", old + ".." + new).splitlines(),
-                summary=git(root, "diff", "--shortstat", old, new))
+    return dict(
+        status="available",
+        base=old,
+        target=new,
+        changes=git(root, "log", "-n", "20", "--format=%h %s", old + ".." + new).splitlines(),
+        summary=git(root, "diff", "--shortstat", old, new),
+    )
 
 
 def verify(root, *args, env=None):
-    result = subprocess.run([sys.executable,"-X","utf8", str(root / "richy.py"), *args], cwd=root, env=env, timeout=1200,
-                            stdin=subprocess.DEVNULL, capture_output=True)
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", str(root / "richy.py"), *args],
+        cwd=root,
+        env=env,
+        timeout=1200,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+    )
     if result.returncode:
         raise ValueError("Validation failed at Richy.cmd " + " ".join(args))
 
@@ -135,12 +172,37 @@ def preflight(root, target):
         tree = Path(folder) / "candidate"
         git(root, "clone", "--quiet", "--shared", "--no-checkout", "--", str(root), str(tree))
         git(tree, "checkout", "--quiet", "--detach", target)
-        env={k:v for k,v in os.environ.items() if k.upper() in {
-            "SYSTEMROOT","PATH","COMSPEC","WINDIR","PATHEXT","TEMP","TMP","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMDATA","SYSTEMDRIVE","OS","PROCESSOR_ARCHITECTURE"}}
-        env.update(HOME=folder, USERPROFILE=folder, LOCALAPPDATA=folder, RICHY_LOCAL=str(Path(folder)/"local"),
-                   RICHY_HOME=str(Path(folder)/"data"), GIT_TERMINAL_PROMPT="0",
-                   GIT_CONFIG_GLOBAL=str(Path(folder)/"gitconfig"), GIT_CONFIG_NOSYSTEM="1")
-        verify(tree, "skills",env=env)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k.upper()
+            in {
+                "SYSTEMROOT",
+                "PATH",
+                "COMSPEC",
+                "WINDIR",
+                "PATHEXT",
+                "TEMP",
+                "TMP",
+                "PROGRAMFILES",
+                "PROGRAMFILES(X86)",
+                "PROGRAMDATA",
+                "SYSTEMDRIVE",
+                "OS",
+                "PROCESSOR_ARCHITECTURE",
+            }
+        }
+        env.update(
+            HOME=folder,
+            USERPROFILE=folder,
+            LOCALAPPDATA=folder,
+            RICHY_LOCAL=str(Path(folder) / "local"),
+            RICHY_HOME=str(Path(folder) / "data"),
+            GIT_TERMINAL_PROMPT="0",
+            GIT_CONFIG_GLOBAL=str(Path(folder) / "gitconfig"),
+            GIT_CONFIG_NOSYSTEM="1",
+        )
+        verify(tree, "skills", env=env)
         verify(tree, "regress", "--offline", env=env)
 
 
@@ -182,23 +244,28 @@ def install(root, data, old, new):
 def run(root, action):
     data = state(root)
     if action == "status":
-        return dict(automatic=bool(data.get("source")), last_check=data.get("last_check"),
-                    pending=data.get("pending"), previous=data.get("previous"), held=data.get("held"))
-    if action in ("enable","disable"):
-        return configure(root,action=="enable")
+        return dict(
+            automatic=bool(data.get("source")),
+            last_check=data.get("last_check"),
+            pending=data.get("pending"),
+            previous=data.get("previous"),
+            held=data.get("held"),
+        )
+    if action in ("enable", "disable"):
+        return configure(root, action == "enable")
     if action == "startup":
         if not data.get("source"):
             return
         if data.get("pending"):
-            return run(root,"activate")
-        if time.time()-data.get("last_check",0)<86400:
+            return run(root, "activate")
+        if time.time() - data.get("last_check", 0) < 86400:
             return
-        result=run(root,"stage")
-        data=state(root)
-        data["last_check"]=time.time()
-        save(root,data)
+        result = run(root, "stage")
+        data = state(root)
+        data["last_check"] = time.time()
+        save(root, data)
         if data.get("pending"):
-            return run(root,"activate")
+            return run(root, "activate")
         return result
     if action == "rollback":
         return rollback(root, data)
@@ -237,11 +304,15 @@ def run(root, action):
 
 def main():
     parser = argparse.ArgumentParser(prog="richy update", description=__doc__)
-    parser.add_argument("action", choices=("check", "apply", "rollback", "status", "stage", "activate", "enable", "disable", "startup"),
-                        default="check", nargs="?")
+    parser.add_argument(
+        "action",
+        choices=("check", "apply", "rollback", "status", "stage", "activate", "enable", "disable", "startup"),
+        default="check",
+        nargs="?",
+    )
     args = parser.parse_args()
     os.umask(0o077)
-    if args.action=="startup" and not enabled(ROOT):
+    if args.action == "startup" and not enabled(ROOT):
         return
     if args.action == "activate" and not state(ROOT).get("pending"):
         return
