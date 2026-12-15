@@ -403,7 +403,8 @@ selector.onchange=()=>display(selector.value);
 $("compare").onclick=()=>model.compare?display(model.compare):edit(active==="custom");
 $("edit").onclick=()=>edit(true);$("new").onclick=()=>edit(false);
 $("cancel").onclick=()=>entry.close();
-entry.onclose=()=>form.reset();
+// A queued close event can arrive after a second request opens.
+entry.onclose=()=>{if(!entry.open)form.reset()};
 document.querySelectorAll(".close").forEach(el=>el.onclick=()=>el.closest("dialog").close());
 for(const [key,id,title] of [["method","methodText","Decision rules"],["sources","sourceText","Sources & limits"],["brief","briefText","Review note"]]){
  $(key).onclick=()=>{

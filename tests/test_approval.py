@@ -219,6 +219,7 @@ class Approval(Case):
                 assert page.locator("#entry").is_visible()
                 page.fill("[name=cmd]", "<img src=x onerror='alert(0)'>")
                 click("form button[type=submit]")
+                page.locator("#entry").wait_for(state="hidden")
                 assert tier() == "check" and not page.locator("#command img").count()
                 click("new")
                 for k, v in dict(
@@ -241,7 +242,8 @@ class Approval(Case):
                 ).items():
                     page.select_option(f"[name={k}]", v)
                 click("form button[type=submit]")
-                assert tier() == "once"
+                page.locator("#entry").wait_for(state="hidden")
+                self.assertEqual(tier(), "once", width)
                 click("brief")
                 assert "Read example.txt" in page.inner_text("#report")
                 layout("note")
@@ -264,6 +266,22 @@ class Approval(Case):
                 assert tier() == "check"
                 page.reload()
                 assert tier() == "narrow" and page.locator("option[value=custom]").count() == 0
+                # The first dialog's close event can arrive after the next request opens.
+                second = page.evaluate("""
+                    () => new Promise(resolve => {
+                        const open = document.getElementById('new')
+                        const dialog = document.getElementById('entry')
+                        const form = dialog.querySelector('form')
+                        open.click()
+                        form.elements.cmd.value = 'First request'
+                        dialog.addEventListener('close', () => resolve(form.elements.cmd.value), {once: true})
+                        form.requestSubmit()
+                        open.click()
+                        form.elements.cmd.value = 'Second request'
+                    })
+                """)
+                self.assertEqual(second, "Second request", width)
+                page.keyboard.press("Escape")
                 results = page.evaluate(
                     "rows => rows.map(([sample,fields])=>assess({...samples[sample],...fields}).tier)", checks
                 )
