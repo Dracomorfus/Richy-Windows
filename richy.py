@@ -70,6 +70,8 @@ commands.add_parser("status")
 resume_command = commands.add_parser("resume", help="recover the current chat checkpoint and live facts")
 resume_command.add_argument("--hook", action="store_true", help=argparse.SUPPRESS)
 commands.add_parser("skills")
+lookup = commands.add_parser("locate", help="Find a named file or skill in MCPFS, then bundled skills")
+lookup.add_argument("name")
 attention = commands.add_parser("attention", help="bring Richy forward for a question or completed work")
 attention.add_argument("reason", choices=("question", "done"))
 for name, fields in [("checkpoint", ["goal", "done", "next", "evidence"]), ("note", ["fact", "evidence"])]:
@@ -132,6 +134,18 @@ elif args.action == "status":
 elif args.action == "skills":
     for skill in sorted((root / ".agents/skills").glob("*/SKILL.md")):
         print(skill.parent.name)
+elif args.action == "locate":
+    from lookup import locate
+
+    try:
+        matches = locate(data / "MCPFS", args.name)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    if not matches:
+        print(f"No match in {data / 'MCPFS'} or .agents/skills. Please provide the file or its location.")
+        sys.exit(1)
+    for match in matches:
+        print(match)
 elif args.action == "attention":
     from native import ps
 

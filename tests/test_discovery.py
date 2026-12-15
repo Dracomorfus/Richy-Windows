@@ -124,6 +124,65 @@ class Discovery(Case):
             self.assertNotIn("--no-daemon", worker)
             probe.assert_not_called()
 
+    def launch_args(self, provider="codex"):
+        import harness
+
+        with (
+            patch.object(harness.connections, "read", return_value=dict(provider=provider, model="demo")),
+            patch.object(harness, "locate", return_value=provider),
+            patch.object(harness, "run_session", return_value=0) as start,
+            patch.object(harness, "require_opencode"),
+            patch.object(os, "chdir"),
+            self.assertRaises(SystemExit) as exit_,
+        ):
+            harness.launch()
+        self.assertEqual(exit_.exception.code, 0)
+        return start.call_args.args[0]
+
+    def test_codex_review_only_for_new_interactive_chats(self):
+        import harness
+
+        profile = native.local() / "machine.json"
+        machine = dict(github="fixture", home=str(self.data), name="Nova")
+        with environment(RICHY_HOME=""):
+            for disabled in ({}, {"codex_auto_review": False}, {"codex_auto_review": "false"}):
+                native.save(profile, machine | disabled)
+                self.assertEqual(
+                    self.launch_args()[3:-1], ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]
+                )
+            native.save(profile, machine | {"codex_auto_review": True})
+            args = self.launch_args()
+            self.assertEqual(
+                args[:-1], ["codex", "--model", "demo", "--approve-for-me", "--add-dir", str(self.data / "MCPFS")]
+            )
+            self.assertIn('"Nova"', args[-1])
+            self.assertIn(r".\Richy.cmd resume", args[-1])
+            worker = harness.command({"provider": "codex"}, worker=True)
+            self.assertIn("exec", worker)
+            for other in (worker, self.launch_args("claude"), self.launch_args("opencode")):
+                self.assertNotIn("--approve-for-me", other)
+                self.assertNotIn("--add-dir", other)
+
+    def test_codex_never_adds_overrides_or_redirected_folders(self):
+        native.save(
+            native.local() / "machine.json",
+            dict(github="fixture", home=str(self.data), name="Nova", codex_auto_review=True),
+        )
+        other = self.tmp / "Other"
+        (other / "MCPFS").mkdir(parents=True)
+        with environment(RICHY_HOME=str(other)):
+            self.assertNotIn("--add-dir", self.launch_args())
+        with environment(RICHY_HOME=""):
+            folder = self.data / "MCPFS"
+            folder.rmdir()
+            with self.assertRaisesRegex(ValueError, "setup"):
+                self.launch_args()
+            self.directory_link(folder, other)
+            self.assertNotIn("--add-dir", self.launch_args())
+            self.data.rename(self.tmp / "Previous")
+            self.directory_link(self.data, other)
+            self.assertNotIn("--add-dir", self.launch_args())
+
     def test_older_bundles_and_standalone_clients(self):
         import harness
 

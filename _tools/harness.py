@@ -32,7 +32,30 @@ def require_opencode():
         raise ValueError("Richy needs OpenCode 2.5.x or newer in the 2.x series (mini and standalone).")
 
 
-def command(settings, worker=False):
+def codex_approval(machine):
+    if machine.get("codex_auto_review") is not True:
+        return ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]
+
+    # --approve-for-me selects workspace-write and conflicts with an explicit --sandbox.
+    flags = ["--approve-for-me"]
+    if os.environ.get("RICHY_HOME") or not machine.get("home"):
+        return flags
+
+    from sync import ordinary
+
+    folder = Path(machine["home"]) / "MCPFS"
+    try:
+        ordinary(folder.parent)
+        ordinary(folder)
+        if folder.is_dir() and folder.resolve(strict=True) == folder:
+            flags.extend(["--add-dir", str(folder)])
+    except (OSError, RuntimeError, ValueError):
+        # An unverified path must never expand the workspace.
+        pass
+    return flags
+
+
+def command(settings, worker=False, *, machine=None):
     binary = connections.client(settings.get("provider", "codex"))
     model = ["--model", settings["model"]] if settings.get("model") else []
     if binary == "codex":
@@ -48,7 +71,7 @@ def command(settings, worker=False):
                 "--ephemeral",
                 "-",
             ]
-        return ["codex", *model, "--sandbox", "workspace-write", "--ask-for-approval", "on-request", START]
+        return ["codex", *model, *codex_approval(machine or {}), START]
     if binary == "claude":
         if worker:
             return [
@@ -162,16 +185,16 @@ def run_session(args, env):
 def launch():
     from native import config, home, ROOT
 
-    if not config().get("github") or not (home() / "MCPFS").is_dir():
+    machine = config()
+    if not machine.get("github") or not (home() / "MCPFS").is_dir():
         raise ValueError("Run Richy.cmd setup first.")
     os.chdir(ROOT)
-    args = command(connections.read(Path(__file__).resolve().parents[1]))
+    args = command(connections.read(ROOT), machine=machine)
     client = args[0]
     env = resolve_launch(args)
     if args[-1].endswith(START):
         from native import DEFAULT_NAME, identity
 
-        machine = config()
         if machine.get("home") and "name" not in machine and sys.stdin and sys.stdin.isatty():
             import setup
 

@@ -52,6 +52,12 @@ For scripted installation use `.\Setup.cmd --install --provider codex --home "$e
 .\Richy.cmd show report
 ```
 
+### Find a file or skill
+
+Use `.\Richy.cmd locate "brief.txt"` to find a file or `.\Richy.cmd locate "show-me"` to look up a skill. Richy searches the selected data home's MCPFS folder first. It matches filenames, `NAME.md` and `NAME\SKILL.md` at any depth, ignoring case. It lists all matching paths so you can choose between duplicates.
+
+If there are no matches, Richy checks `.agents\skills\NAME\SKILL.md`. If both searches miss, it asks for a location. Lookup stays local and leaves files unopened. The `.\Richy.cmd skills` command still lists only the bundled skills.
+
 ## Start an agent
 
 Choose or change a command-line client. The default launcher uses Codex. For a different client select a provider once, then start a new session from the repository.
@@ -62,6 +68,10 @@ Choose or change a command-line client. The default launcher uses Codex. For a d
 .\Richy.cmd integrations --account
 .\Richy.cmd start
 ```
+
+For new interactive Codex chats, automatic approval review is off by default. To opt in on this PC, run `.\Richy.cmd setup --codex-auto-review` and start a new chat. To return to on-request approval, run `.\Richy.cmd setup --no-codex-auto-review`.
+
+Automatic review uses Codex's workspace-write sandbox. Richy asks Codex to include only the configured `MCPFS` folder as an additional writable directory. It skips that grant for a `RICHY_HOME` override or a redirected folder such as a symlink or junction. Review can still deny an operation. Workers, other clients and global Codex settings stay unchanged.
 
 | Provider | Requirements | Session recovery |
 | --- | --- | --- |

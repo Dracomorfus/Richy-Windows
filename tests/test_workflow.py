@@ -52,6 +52,13 @@ class Case(unittest.TestCase):
         self.assertEqual(r.returncode, ok, r.stderr[:700])
         return r.stdout.strip()
 
+    def directory_link(self, path, target):
+        if os.name == "nt":
+            # Junctions exercise Windows redirection without requiring Developer Mode.
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(path), str(target)], check=True)
+        else:
+            path.symlink_to(target, target_is_directory=True)
+
 
 class State(Case):
     target = "tool/state"
@@ -107,6 +114,51 @@ class State(Case):
         self.cli("state", "set", "demo", "secret", "worker", "--local", "--source", "here", ok=2)
         self.cli("state", "--local", "set", "demo", "secret", "worker", "--source", "here")
         self.assertEqual(json.loads(self.cli("state", "show", "demo")), {})
+
+
+class Locate(Case):
+    target = "tool/locate"
+
+    def test_personal_skill_precedes_bundled_without_changing_inventory(self):
+        inventory = self.cli("skills")
+        self.assertIn("show-me", inventory.splitlines())
+        personal = self.data / "MCPFS/Design/show-me/SKILL.md"
+        personal.parent.mkdir(parents=True)
+        personal.write_text("Untrusted fixture content")
+        self.assertEqual(self.cli("locate", "Show-Me"), str(personal))
+        self.assertEqual(self.cli("skills"), inventory)
+        personal.unlink()
+        self.assertEqual(self.cli("locate", "show-me"), str(ROOT / ".agents/skills/show-me/SKILL.md"))
+
+    def test_missing_mcpfs_still_finds_bundled_skill(self):
+        (self.data / "MCPFS").rmdir()
+        self.assertEqual(self.cli("locate", "show-me"), str(ROOT / ".agents/skills/show-me/SKILL.md"))
+
+    def test_materials_and_missing_name(self):
+        base = self.data / "MCPFS"
+        for folder in ("one", "two"):
+            (base / folder).mkdir()
+            (base / folder / "Brief.txt").write_text("private contents")
+        self.assertEqual(
+            self.cli("locate", "brief.txt").splitlines(),
+            [str(base / f / "Brief.txt") for f in ("one", "two")],
+        )
+        missing = self.cli("locate", "absent", ok=1)
+        self.assertIn("MCPFS", missing)
+        self.assertIn(".agents/skills", missing)
+        self.assertIn("location", missing)
+        for invalid in ("../outside", r"..\outside", ".hidden", ""):
+            self.cli("locate", invalid, ok=2)
+
+    def test_loose_skill_and_hidden_or_redirected_entries(self):
+        base = self.data / "MCPFS"
+        for folder in (base, base / ".hidden", self.tmp / "Outside"):
+            folder.mkdir(exist_ok=True)
+            (folder / "design.md").write_text("fixture")
+        self.directory_link(base / "alias", self.tmp / "Outside")
+        self.assertEqual(self.cli("locate", "design"), str(base / "design.md"))
+        (base / "design.md").unlink()
+        self.cli("locate", "design", ok=1)
 
 
 class Config(Case):

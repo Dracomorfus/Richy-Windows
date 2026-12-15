@@ -110,6 +110,33 @@ class Manager(Case):
             self.assertNotIn("name", connections.read(self.repo))
         self.assertIn("--name", manager.selection({**self.request, "name": "Nova"}))
 
+    def test_codex_review_is_explicit_and_machine_local(self):
+        def configure(*args):
+            with patch.object(sys, "argv", ["setup", *args]):
+                setup.main()
+
+        with (
+            patch.object(setup, "ROOT", self.repo),
+            patch.object(setup, "github", return_value="fixture"),
+            patch.object(setup, "locate", return_value=None),
+            patch("builtins.print"),
+        ):
+            configure("--home", str(self.data))
+            self.assertFalse(native.config().get("codex_auto_review", False))
+            configure("--codex-auto-review")
+            configure("--model", "demo")
+            configure("--check")
+            self.assertIs(native.config()["codex_auto_review"], True)
+            self.assertNotIn("codex_auto_review", connections.read(self.repo))
+            for check in ("--check", "--verify"):
+                with patch("sys.stderr"), self.assertRaises(SystemExit) as rejected:
+                    configure(check, "--no-codex-auto-review")
+                self.assertEqual(rejected.exception.code, 2)
+                self.assertIs(native.config()["codex_auto_review"], True)
+            configure("--no-codex-auto-review")
+            self.assertIs(native.config()["codex_auto_review"], False)
+            self.assertEqual(connections.read(self.repo)["model"], "demo")
+
     def test_save_and_check_reuse_cli(self):
         self.request.update(folder=str(self.tmp / "Zoë & Co"), provider="opencode", model="test/demo")
         with (

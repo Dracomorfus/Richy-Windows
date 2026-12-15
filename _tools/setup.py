@@ -84,6 +84,11 @@ def main():
     p.add_argument("--project", type=int)
     p.add_argument("--slots", type=int)
     p.add_argument("--langfuse", action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument(
+        "--codex-auto-review",
+        action=argparse.BooleanOptionalAction,
+        help="Use automatic approval review and allow writes to the configured MCPFS in new Codex chats.",
+    )
     p.add_argument("--provider", choices=connections.PROVIDERS)
     p.add_argument("--model")
     p.add_argument("--check", action="store_true")
@@ -174,6 +179,8 @@ def main():
     machine.update(home=str(path), github=user)
     if args.name is not None:
         machine["name"] = args.name
+    if args.codex_auto_review is not None:
+        machine["codex_auto_review"] = args.codex_auto_review
     if args.drive == "off":
         machine.pop("drive", None)
     elif args.drive:
@@ -189,6 +196,7 @@ def main():
         for v in (
             args.home,
             args.name,
+            args.codex_auto_review,
             args.drive,
             args.project,
             args.slots,
