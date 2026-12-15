@@ -67,6 +67,7 @@ class Manager(Case):
             patch.object(harness, "run_session", return_value=0) as run,
             patch.object(sys.stdin, "isatty", return_value=True),
             patch("builtins.input", side_effect=["--flag", "Nova"]) as prompt,
+            patch("builtins.print"),
             patch.object(launcher, "endpoint", return_value=False),
             patch("os.chdir"),
         ):

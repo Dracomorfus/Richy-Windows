@@ -246,10 +246,12 @@ class Backups(Case):
         self.enterContext(patch.object(backup.connections, "save"))
         self.enterContext(patch("builtins.print"))
         with patch.object(setup.subprocess, "run") as cmd:
-            with patch("builtins.input", side_effect=["", "", "", ""]):
+            with patch("builtins.input", side_effect=["", "", "", "", ""]) as prompts:
                 setup.main()
+            self.assertIn("Richy's name", prompts.call_args_list[0].args[0])
+            self.assertEqual(setup.config()["name"], "Richy")
             cmd.assert_not_called()
-            with patch("builtins.input", side_effect=["", "", "github", "", "richy-backup-fixture", "y"]):
+            with patch("builtins.input", side_effect=["", "", "", "github", "", "richy-backup-fixture", "y"]):
                 setup.main()
             cmd.assert_called_once()
             self.assertEqual(
