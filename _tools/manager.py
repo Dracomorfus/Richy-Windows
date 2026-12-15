@@ -9,7 +9,7 @@ import sys
 
 import connections
 import setup
-from native import ROOT, config
+from native import ROOT, config, display_name, identity
 
 
 def configured():
@@ -27,6 +27,8 @@ def state():
     settings = connections.read(ROOT)
     return dict(
         ready=configured(),
+        **identity(machine),
+        ask_name="name" not in machine,
         github=machine.get("github", ""),
         folder=machine.get("home") or str(Path.home() / "RichyData"),
         provider=settings.get("provider", "codex"),
@@ -40,7 +42,19 @@ def selection(request):
     provider = request["provider"]
     model = request["model"].strip() or "default"
     connections.set_provider(prefs, provider, model)
-    return ["--home", str(path), "--provider", provider, "--model", model]
+    args = ["--home", str(path), "--provider", provider, "--model", model]
+    if "name" in request:
+        args.extend(["--name", display_name(request["name"])])
+    return args
+
+
+def rename(request):
+    if not configured():
+        raise ValueError("Finish setup before changing the name.")
+    machine = config()
+    machine["name"] = display_name(request["name"])
+    setup.save_profile(machine)
+    return state()
 
 
 def run_setup(*args):
@@ -77,7 +91,7 @@ def verify():
     result = run_setup("--check")
     info = state()
     info["message"] = (
-        "GitHub and data folder verified. Sign in to your client or start Richy."
+        f"GitHub and data folder verified. Sign in to your client or start {info['name']}."
         if result["provider_installed"]
         else "GitHub and data folder verified. Choose Edit setup to install the missing model client."
     )
@@ -87,7 +101,7 @@ def verify():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    for action in ("state", "apply", "verify"):
+    for action in ("state", "apply", "verify", "rename"):
         group.add_argument("--" + action, action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.state:
@@ -96,6 +110,8 @@ def main():
         return verify()
     if args.apply:
         return apply(json.load(sys.stdin))
+    if args.rename:
+        return rename(json.load(sys.stdin))
     if os.name != "nt":
         raise ValueError("Richy Manager requires Windows 11.")
     sys.exit(subprocess.call(["cmd.exe", "/d", "/c", "Setup.cmd"], cwd=ROOT))

@@ -4,10 +4,14 @@ $mutex = [Threading.Mutex]::new($false, "Local\$($cfg.identity)")
 if (!$mutex.WaitOne(0)) { exit }
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $cfg.root '_tools\Launcher.cs'))) -ReferencedAssemblies System.Windows.Forms,System.Drawing
+Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $cfg.root '_tools\Monogram.cs'))) -ReferencedAssemblies System.Drawing
 $app = [Windows.Application]::new()
 $app.ShutdownMode = 'OnExplicitShutdown'
 [xml]$markup = [IO.File]::ReadAllText((Join-Path $cfg.root '_tools\Launcher.xaml'))
 $win = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($markup))
+$win.Title = $cfg.name
+$win.FindName('DisplayName').Text = $cfg.name
+$win.FindName('Monogram').Text = $cfg.initial
 if ([Windows.SystemParameters]::HighContrast) {
     foreach ($k in 'Ink','Muted','Line','Accent') { $win.Resources[$k] = [Windows.SystemColors]::WindowTextBrush }
     foreach ($k in 'Paper','Soft') { $win.Resources[$k] = [Windows.SystemColors]::WindowBrush }
@@ -210,28 +214,21 @@ $ui.Provider.Add_SelectionChanged({ Load-Models })
 $ui.SaveModel.Add_Click({ try { Save-Selection } catch { Feedback $_.Exception.Message } })
 $tray=[Windows.Forms.NotifyIcon]::new()
 $context=[Windows.Forms.ContextMenuStrip]::new()
-$tray.Text='Richy'
-$bitmap = [Drawing.Bitmap]::new(32,32)
-$canvas = [Drawing.Graphics]::FromImage($bitmap)
-$canvas.Clear([Drawing.Color]::FromArgb(3,103,94))
-$canvas.TextRenderingHint = 'AntiAliasGridFit'
-$font = [Drawing.Font]::new('Segoe UI',23,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
-$canvas.DrawString('R',$font,[Drawing.Brushes]::White,4,0)
-$iconHandle = $bitmap.GetHicon()
-$tray.Icon = [Drawing.Icon]::FromHandle($iconHandle)
-$canvas.Dispose()
-$font.Dispose()
-$bitmap.Dispose()
+$tray.Text=$cfg.name
+$icon = [RichyMonogram]::Create($cfg.initial)
+[RichyMonogram]::Write($icon,$cfg.icon)
+$tray.Icon = $icon
+$win.Icon = [Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon($icon.Handle,[Windows.Int32Rect]::Empty,[Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
 $tray.ContextMenuStrip=$context
-[void]$context.Items.Add('Richy menu',$null,[EventHandler]{ Display-Menu })
+[void]$context.Items.Add("$($cfg.name) menu",$null,[EventHandler]{ Display-Menu })
 [void]$context.Items.Add('New chat',$null,[EventHandler]{ Action 2 })
 [void]$context.Items.Add('Drop-down chat',$null,[EventHandler]{ Action 3 })
-[void]$context.Items.Add('Manage Richy',$null,[EventHandler]{
+[void]$context.Items.Add("Manage $($cfg.name)",$null,[EventHandler]{
     Start-Process -FilePath $cfg.python -WorkingDirectory $cfg.root -ArgumentList '-X utf8 richy.py manage' -WindowStyle Hidden
 })
 [void]$context.Items.Add('Choose model',$null,[EventHandler]{ Action 4 })
 [void]$context.Items.Add([Windows.Forms.ToolStripSeparator]::new())
-[void]$context.Items.Add('Quit Richy tray',$null,[EventHandler]{ Action 5 })
+[void]$context.Items.Add("Quit $($cfg.name) tray",$null,[EventHandler]{ Action 5 })
 $tray.Add_MouseClick({param($sender,$e) if ($e.Button -eq 'Left') { Action 1 }})
 $receiver=[RichyKeys]::new($cfg.identity,$cfg.message)
 try {
@@ -242,15 +239,15 @@ try {
     $ui.Tip.Text = "$($cfg.keys.menu.label)   /   Quick menu"
     $tray.Visible=$true
     [IO.File]::WriteAllText($cfg.status,(@{pid=$PID;conflicts=$errors} | ConvertTo-Json -Compress))
-    if ($errors.Count) { $tray.ShowBalloonTip(5000,'Richy','Shortcut in use. Open the tray menu for details.','Warning') }
-    if ($cfg.initial) { Action $cfg.initial }
+    if ($errors.Count) { $tray.ShowBalloonTip(5000,$cfg.name,'Shortcut in use. Open the tray menu for details.','Warning') }
+    if ($cfg.initialAction) { Action $cfg.initialAction }
     [void]$app.Run()
 } finally {
     $timer.Stop()
     $receiver.Dispose()
     $tray.Visible=$false
     $tray.Dispose()
-    [void][RichyKeys]::DestroyIcon($iconHandle)
+    $icon.Dispose()
     $context.Dispose()
     [IO.File]::Delete($cfg.status)
     $mutex.ReleaseMutex()

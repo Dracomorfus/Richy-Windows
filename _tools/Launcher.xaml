@@ -57,10 +57,10 @@
       <DockPanel Margin="9,0,0,12">
         <Button x:Name="CloseMenu" DockPanel.Dock="Right" AutomationProperties.Name="Close" Content="Esc" FontSize="13" Padding="10,6"/>
         <Border Width="34" Height="34" Margin="0,0,11,0" Background="{DynamicResource Accent}" CornerRadius="10">
-          <TextBlock Text="R" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Paper}"/>
+          <TextBlock x:Name="Monogram" Text="R" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Paper}"/>
         </Border>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Richy" FontWeight="SemiBold" FontSize="20"/>
+          <TextBlock x:Name="DisplayName" Text="Richy" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="20"/>
           <TextBlock x:Name="Current" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </DockPanel>

@@ -168,6 +168,21 @@ def launch():
     args = command(connections.read(Path(__file__).resolve().parents[1]))
     client = args[0]
     env = resolve_launch(args)
+    if args[-1].endswith(START):
+        from native import DEFAULT_NAME, identity
+
+        machine = config()
+        if machine.get("home") and "name" not in machine and sys.stdin and sys.stdin.isatty():
+            import setup
+
+            machine["name"] = setup.ask_name()
+            setup.save_profile(machine)
+        name = identity(machine)["name"]
+        if name != DEFAULT_NAME:
+            args[-1] = (
+                f'Start Richy. Your display name for this chat is "{name}". '
+                + START.removeprefix("Start Richy. ")
+            )
     if client == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
     raise SystemExit(run_session(args, env))

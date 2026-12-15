@@ -16,6 +16,14 @@ Use Windows 11 x64, a GitHub account and a dedicated data folder. **[Download th
 
 Reopen **Manage Richy** from the tray’s right-click menu, double-click `Setup.cmd` in your checkout or run `.\Richy.cmd manage`. Use **Edit setup** to change the saved client or data folder and **Check setup** to recheck GitHub and the folder. A model sign-in is separate. **Remove tray** stops the tray and removes this copy’s Start and sign-in links. Existing chats and files remain available.
 
+### Choose a name
+
+Setup asks if you would like to change Richy's name. Keep **Richy** or try a name like **Nova**. The teal icon previews the first letter as you type. Choose **Save and verify** to finish setup. Existing installations offer the choice once in Manager or on the next interactive chat start.
+
+Run `.\Richy.cmd manage` and choose **Change name** at any time. **Use Richy** restores the default when you save. A name can contain up to 24 characters and must start with a letter. Spaces, numbers, apostrophes and hyphens are welcome.
+
+The name is stored in your Windows profile. It appears in Manager, the tray, Start shortcuts, new terminal titles and generated reports. New chats send the name to your selected AI client. Existing chats, folder paths, keyboard shortcuts and the `Richy.cmd` command stay the same. For scripted setup, add `--name "Nova"` or `--name Richy` to skip the question.
+
 ### Terminal installation
 
 If you already have Git, clone directly and preview dependencies before opening the same window.

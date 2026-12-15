@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 Update-RichyPath
 Add-Type -AssemblyName PresentationFramework,System.Windows.Forms
 $script:root = $PWD.Path
+Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $root '_tools\Monogram.cs'))) -ReferencedAssemblies System.Drawing
 [xml]$xml = [IO.File]::ReadAllText((Join-Path $root '_tools\Manager.xaml'))
 $win = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($xml))
 $win.Height = [Math]::Min($win.Height, [Windows.SystemParameters]::WorkArea.Height)
@@ -29,13 +30,41 @@ function Feedback([string]$message, [bool]$failed=$false) {
     $ui.Status.Text = $message
 }
 function Page($name, $title, $intro) {
+    $height = switch ($name) { 'Form' { 718 } 'Dashboard' { 614 } default { 400 } }
+    $win.Height = [Math]::Min($height, [Windows.SystemParameters]::WorkArea.Height)
     foreach ($part in 'Welcome','Form','Dashboard') {
         $ui[$part].Visibility = if ($name -eq $part) { 'Visible' } else { 'Collapsed' }
     }
+    $ui.Naming.Visibility = if ($name -in 'Form','Naming') { 'Visible' } else { 'Collapsed' }
+    $ui.NameActions.Visibility = if ($name -eq 'Naming') { 'Visible' } else { 'Collapsed' }
+    $ui.ResetName.Visibility = if ($name -eq 'Naming' -and $prefs.ask_name) { 'Collapsed' } else { 'Visible' }
     $ui.Heading.Text = $title
     $ui.Intro.Text = $intro
 }
+function Display-Identity([string]$label, [string]$initial) {
+    $label = $label.Trim()
+    if (!$label) { $label = 'Richy' }
+    if (!$initial) { $initial = [Globalization.StringInfo]::GetNextTextElement($label).ToUpperInvariant() }
+    $win.Title = "$label for Windows"
+    if ($ui.Form.IsVisible -and !$prefs.ready) { $ui.Heading.Text = "Set up $label" }
+    if ($ui.Monogram.Text -cne $initial -or !$win.Icon) {
+        $ui.Monogram.Text = $initial
+        $icon = [RichyMonogram]::Create($initial)
+        try {
+            $win.Icon = [Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon($icon.Handle,[Windows.Int32Rect]::Empty,[Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+        } finally { $icon.Dispose() }
+    }
+}
+function Edit-Name {
+    $ui.DisplayName.Text = $prefs.name
+    $ui.CancelName.Content = if ($prefs.ask_name) { 'Keep Richy' } else { 'Cancel' }
+    Page Naming 'Choose a name' 'Your tools, shortcuts and workspace stay the same.'
+    Feedback 'Choose a name you are comfortable sharing with your AI client. You can change it here later.'
+    $ui.DisplayName.SelectAll()
+    [void]$ui.DisplayName.Focus()
+}
 function Edit-Setup {
+    $ui.DisplayName.Text = $prefs.name
     $ui.Folder.Text = $prefs.folder
     $ui.Provider.SelectedItem = $clients[$prefs.provider]
     $ui.Model.Text = $prefs.model
@@ -50,8 +79,13 @@ function Edit-Setup {
     }
 }
 function Show-Profile {
+    $script:label = if ($prefs.name) { $prefs.name } else { 'Richy' }
+    Display-Identity $label $prefs.initial
+    $ui.Launch.Content = "Start $label"
+    $ui.NameQuestion.Text = if ($label -ceq 'Richy') { "Would you like to change Richy's name?" } else { 'Assistant name' }
     if (!$prefs.ready) { Edit-Setup; return }
-    Page Dashboard 'Manage Richy' 'Workspace settings and launch options for this PC.'
+    if ($prefs.ask_name) { Edit-Name; return }
+    Page Dashboard "Manage $label" 'Workspace settings and launch options for this PC.'
     $model = if ($prefs.model) { $prefs.model } else { 'Client default' }
     $ui.Selected.Text = $clients[$prefs.provider] + '   /   ' + $model
     $ui.Account.Text = 'GitHub   @' + $prefs.github
@@ -59,7 +93,7 @@ function Show-Profile {
     Feedback 'Check setup to verify GitHub and your data folder. Client sign-in is separate.'
 }
 function Request {
-    return @{folder=$ui.Folder.Text;provider=@($clients.Keys)[$ui.Provider.SelectedIndex];model=$ui.Model.Text;install=[bool]$ui.Install.IsChecked}
+    return @{name=$ui.DisplayName.Text;folder=$ui.Folder.Text;provider=@($clients.Keys)[$ui.Provider.SelectedIndex];model=$ui.Model.Text;install=[bool]$ui.Install.IsChecked}
 }
 
 # Fixed command lines only. Folder and model values travel as UTF-8 JSON on stdin.
@@ -114,7 +148,7 @@ function Save-Profile {
 }
 function Finish-Task($job) {
     $proc = $job.process
-    if ($job.kind -in 'state','verify','apply') {
+    if ($job.kind -in 'state','verify','apply','rename') {
         $line = ($job.output.Result.Trim() -split '\n')[-1]
         if (!$line -or !$line.StartsWith('{')) {
             throw 'Check Python 3.12+, Git and your checkout with Setup.cmd --plan.'
@@ -145,9 +179,9 @@ function Finish-Task($job) {
             $win.Close()
         }
         'github' { Feedback 'GitHub sign-in finished. Save to verify the account.' }
-        'login' { Feedback 'Client sign-in finished. Start Richy when ready.' }
-        'tray' { Feedback 'Tray started for this session. Check the notification area for the R icon.' }
-        'startup' { Feedback 'Added Richy to Start and enabled the tray at sign-in.' }
+        'login' { Feedback "Client sign-in finished. Start $label when ready." }
+        'tray' { Feedback "Tray started. Look for the $($prefs.initial) icon in the notification area." }
+        'startup' { Feedback "Added $label to Start and enabled the tray at sign-in." }
         'remove' { Feedback 'Stopped this tray and removed its shortcuts. Your data and open chats are unchanged.' }
     }
 }
@@ -184,7 +218,7 @@ $ui.Provider.Add_SelectionChanged({
 })
 $ui.Browse.Add_Click({
     $dialog = [Windows.Forms.FolderBrowserDialog]::new()
-    $dialog.Description = 'Choose a dedicated folder for your private Richy data'
+    $dialog.Description = "Choose a dedicated folder for your private $label data"
     $dialog.SelectedPath = $ui.Folder.Text
     try { if ($dialog.ShowDialog() -eq 'OK') { $ui.Folder.Text = $dialog.SelectedPath } }
     finally { $dialog.Dispose() }
@@ -196,6 +230,14 @@ $ui.Save.Add_Click({
     } else { Save-Profile }
 })
 $ui.Cancel.Add_Click({ if ($prefs.ready) { Show-Profile } else { $win.Close() } })
+$ui.DisplayName.Add_TextChanged({ Display-Identity $ui.DisplayName.Text '' })
+$ui.ResetName.Add_Click({ $ui.DisplayName.Text = 'Richy'; $ui.DisplayName.SelectAll(); [void]$ui.DisplayName.Focus() })
+$ui.Rename.Add_Click({ Edit-Name })
+$ui.CancelName.Add_Click({
+    if ($prefs.ask_name) { Run-Task rename 'Richy.cmd manage --rename' 'Keeping Richy...' $false @{name='Richy'} }
+    else { Show-Profile }
+})
+$ui.SaveName.Add_Click({ Run-Task rename 'Richy.cmd manage --rename' 'Saving the name...' $false @{name=$ui.DisplayName.Text} })
 $ui.Edit.Add_Click({ Edit-Setup })
 $ui.Verify.Add_Click({ Run-Task verify 'Richy.cmd manage --verify' 'Checking GitHub and the data folder...' })
 $ui.Login.Add_Click({ Run-Task login 'Richy.cmd integrations --login' 'Finish client sign-in in the other window.' $true })

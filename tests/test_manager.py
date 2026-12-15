@@ -2,13 +2,17 @@
 
 import json
 import subprocess
+import sys
 from unittest.mock import call, patch
 from xml.etree import ElementTree
 
 from test_workflow import Case, ROOT
 import connections
+import harness
+import launcher
 import manager
 import native
+import setup
 
 
 class Manager(Case):
@@ -32,6 +36,76 @@ class Manager(Case):
         self.assertTrue(view["ready"])
         self.assertEqual((view["provider"], view["model"]), ("claude", "sonnet"))
         self.assertEqual(view["folder"], str(self.data))
+
+    def test_personal_name_is_optional_and_local(self):
+        machine = dict(home=str(self.data), github="fixture", drive="unchanged")
+        (self.data / "state").mkdir()
+        native.save(native.local() / "machine.json", machine)
+        before = manager.state()
+        self.assertEqual(before["name"], "Richy")
+        self.assertTrue(before["ask_name"])
+        for raw, name, letter in [("  Élan  ", "Élan", "É"), ("nova", "nova", "N"), ("", "Richy", "R")]:
+            view = manager.rename({"name": raw})
+            self.assertEqual((view["name"], view["initial"]), (name, letter))
+            self.assertFalse(view["ask_name"])
+            self.assertEqual(native.config(), {**machine, "name": name})
+            self.assertEqual(manager.state()["name"], name)
+        self.assertFalse(connections.settings_file(self.repo).exists())
+
+    def test_reject_invalid_name_before_installation(self):
+        with patch.object(manager.setup, "github") as login:
+            for name in ("123", "--flag", "A; new-tab", "A\nB", "A/B", "A" * 25, "N\u202e", None):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    manager.apply({**self.request, "install": True, "name": name})
+            login.assert_not_called()
+
+    def test_name_prompt_once_and_new_chat(self):
+        native.save(native.local() / "machine.json", dict(github="fixture", home=str(self.data)))
+        with (
+            patch.object(harness.connections, "read", return_value={"provider": "codex"}),
+            patch.object(harness, "resolve_launch", return_value={}),
+            patch.object(harness, "run_session", return_value=0) as run,
+            patch.object(sys.stdin, "isatty", return_value=True),
+            patch("builtins.input", side_effect=["--flag", "Nova"]) as prompt,
+            patch.object(launcher, "endpoint", return_value=False),
+            patch("os.chdir"),
+        ):
+            for _ in range(2):
+                with self.assertRaises(SystemExit):
+                    harness.launch()
+                startup = run.call_args.args[0][-1]
+                self.assertIn('"Nova"', startup)
+                self.assertIn(r".\Richy.cmd resume", startup)
+            self.assertEqual(prompt.call_count, 2)
+        self.assertEqual(native.config()["name"], "Nova")
+        tab = launcher.command(False, "wt.exe", "python.exe", self.repo)
+        self.assertEqual(tab["title"], "Nova")
+        self.assertIn("Nova Drop-down", launcher.command(True, "wt.exe", "python.exe", self.repo)["title"])
+
+    def test_rename_round_trip_without_login(self):
+        native.save(native.local() / "machine.json", dict(github="fixture", home=str(self.data)))
+        (self.data / "state").mkdir()
+        for name in ("Luna Rose", "Zoë", "Richy"):
+            result = json.loads(self.cli("manage", "--rename", stdin=json.dumps({"name": name})))
+            self.assertEqual(result["name"], name)
+            self.assertEqual(result["initial"], name[0])
+            self.assertEqual(json.loads(self.cli("manage", "--state"))["name"], name)
+        self.assertFalse(launcher.folder().exists())
+
+    def test_setup_name_and_preservation(self):
+        with (
+            patch.object(setup, "ROOT", self.repo),
+            patch.object(setup, "github", return_value="fixture"),
+            patch.object(launcher, "endpoint", return_value=False),
+            patch.object(setup, "locate", return_value=None),
+            patch("builtins.print"),
+        ):
+            for args in (["--home", str(self.data), "--name", "Nova"], [], ["--check"]):
+                with patch.object(sys, "argv", ["setup", *args]):
+                    setup.main()
+                self.assertEqual(native.config()["name"], "Nova")
+            self.assertNotIn("name", connections.read(self.repo))
+        self.assertIn("--name", manager.selection({**self.request, "name": "Nova"}))
 
     def test_save_and_check_reuse_cli(self):
         self.request.update(folder=str(self.tmp / "Zoë & Co"), provider="opencode", model="test/demo")

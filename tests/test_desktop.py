@@ -155,10 +155,11 @@ class Desktop(unittest.TestCase):
 
             with self.assertRaisesRegex(RuntimeError, "Window changed"):
                 cli("computer", "controls", "--pid", str(os.getpid()), "--hwnd", hwnd)
-            self.assertTrue(act("focus")["focused"])
             controls = {c["id"] for c in act("controls")["controls"]}
             self.assertTrue({"Entry", "Save", "Second", "Result"} <= controls)
             self.assertNotIn("Hidden", controls)
+            # Inspect first, then focus immediately before interacting with the fixture.
+            self.assertTrue(act("focus")["focused"])
             act("focus_control", "--id", "Entry")
             self.assertEqual(act("key", "--key", "tab")["sent"], "tab")
             text = "Résumé " + uuid4().hex[:6]
@@ -185,16 +186,30 @@ class Desktop(unittest.TestCase):
         fixture = r"""
 $win.Add_ContentRendered({
     try {
-        $script:prefs = @{ready=$false;provider='codex';model='';folder=$env:RICHY_HOME;github=''}
+        $script:prefs = @{ready=$false;provider='codex';model='';folder=$env:RICHY_HOME;github='';name='Richy';initial='R';ask_name=$true}
         Show-Profile
         if (!$ui.Form.IsVisible -or !$ui.Install.IsChecked) { throw 'Missing first-run form' }
+        if (!$ui.Naming.IsVisible -or $ui.NameActions.IsVisible -or (Request).name -ne 'Richy') { throw 'Missing name prompt' }
+        $ui.DisplayName.Text = 'nova'
+        if ($ui.Monogram.Text -cne 'N' -or (Request).name -ne 'nova' -or !$win.Icon) { throw 'Missing preview' }
+        $script:prefs.ready=$true
+        Show-Profile
+        if (!$ui.NameActions.IsVisible -or $ui.CancelName.Content -ne 'Keep Richy') { throw 'Missing upgrade choice' }
+        $script:prefs.ready=$false
+        Show-Profile
         $ui.Provider.SelectedIndex = 3
         if ($ui.Format.Text -notlike '*xai/grok*') { throw 'Missing model hint' }
-        $script:prefs = @{ready=$true;provider='claude';model='sonnet';folder=$env:RICHY_HOME;github='fixture'}
+        $script:prefs = @{ready=$true;provider='claude';model='sonnet';folder=$env:RICHY_HOME;github='fixture';name='Nova';initial='N';ask_name=$false}
         Show-Profile
         $win.UpdateLayout()
         if (!$ui.Dashboard.IsVisible -or $ui.Selected.Text -notlike '*sonnet*') { throw 'Dashboard missing' }
         $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)
+        if ($win.Title -ne 'Nova for Windows' -or $ui.Launch.Content -ne 'Start Nova') { throw 'Incorrect label' }
+        $ui.Rename.RaiseEvent($click)
+        $ui.ResetName.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        if ($ui.Monogram.Text -ne 'R') { throw 'Default not restored' }
+        $ui.CancelName.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        if ($ui.Monogram.Text -ne 'N' -or !$ui.Dashboard.IsVisible) { throw 'Cancel changed name' }
         $ui.Edit.RaiseEvent($click)
         if ($ui.Install.IsChecked -or (Request).provider -ne 'claude') { throw 'Incorrect saved selection' }
         $ui.Model.Text = 'temporary'
@@ -236,6 +251,15 @@ $win.Add_ContentRendered({
         self.assertTrue(menu.is_file() and login.is_file())
         self.assertNotEqual(invoke(install=False, owner="other", startup=False).returncode, 0)
         self.assertTrue(menu.is_file() and login.is_file())
+        icon = self.folder / "letter.ico"
+        rename = dict(previous="Richy", name="Nova", initial="N", icon=str(icon))
+        self.assertEqual(invoke(**rename).returncode, 0)
+        self.assertFalse(menu.exists() or login.exists())
+        self.assertTrue((self.folder / "Nova (Richy).lnk").is_file())
+        self.assertTrue((self.folder / "Nova (Richy) tray.lnk").is_file())
+        self.assertEqual(icon.read_bytes()[:4], b"\0\0\1\0")
+        self.assertEqual(invoke(previous="Nova", name="Richy", initial="R", icon=str(self.folder / "r.ico")).returncode, 0)
+        self.assertNotEqual(icon.read_bytes(), (self.folder / "r.ico").read_bytes())
         self.assertEqual(invoke(install=True, startup=False).returncode, 0)
         self.assertTrue(menu.is_file() and not login.exists())
         self.assertEqual(invoke(install=False, startup=False).returncode, 0)
@@ -256,12 +280,13 @@ $win.Add_ContentRendered({
             "Launcher.xaml",
             "Launcher.ps1",
             "Launcher.cs",
+            "Monogram.cs",
         ):
             shutil.copyfile(ROOT / "_tools" / name, tools / name)
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         data = self.folder / "Data"
         (data / "MCPFS").mkdir(parents=True)
-        (self.folder / "machine.json").write_text(json.dumps(dict(home=str(data), github="fixture")))
+        (self.folder / "machine.json").write_text(json.dumps(dict(home=str(data), github="fixture", name="Nova")))
         env = dict(os.environ, RICHY_HOME=str(data), CODEX_HOME=str(self.folder / "codex"))
 
         def tray(action):
@@ -273,7 +298,7 @@ $win.Add_ContentRendered({
                 encoding="utf8",
                 env=env,
             )
-            self.assertEqual(proc.returncode, 0, proc.stderr[:300])
+            self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
             return json.loads(proc.stdout)
 
         try:
@@ -290,7 +315,7 @@ $win.Add_ContentRendered({
                 handle = None
                 owner = wintypes.DWORD()
                 while True:
-                    handle = user.FindWindowExW(None, wintypes.HWND(handle), None, "Richy")
+                    handle = user.FindWindowExW(None, wintypes.HWND(handle), None, "Nova")
                     if not handle:
                         break
                     user.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
@@ -308,6 +333,9 @@ $win.Add_ContentRendered({
                     out = cli("computer", "controls", "--pid", str(pid), "--hwnd", str(handle))
                     visible = {c["id"] for c in out["controls"] if not c["offscreen"]}
                     if expected <= visible:
+                        labels = {c["id"]: c["name"] for c in out["controls"]}
+                        self.assertEqual(labels["DisplayName"], "Nova")
+                        self.assertEqual(labels["Monogram"], "N")
                         return
                     if time.monotonic() >= deadline:
                         self.fail(f"Missing visible tray controls: {sorted(expected - visible)}")

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-view'; base-uri 'none'; form-action 'none'">
-<title>{{title}} · Richy</title>
+<title>{{title}} · {{name}}</title>
 <style>
 .timeline{list-style:none;counter-reset:event;padding:0 0 0 1rem}.timeline li{border-left:3px solid #006f69;position:relative;padding:0 0 2rem 2rem;counter-increment:event}.timeline li::before{content:counter(event);position:absolute;left:-1rem;width:2rem;text-align:center;background:#006f69;color:white;border-radius:1rem;font-variant-numeric:tabular-nums}.timeline li:last-child{border-color:transparent}.timeline li:last-child::before{background:#bc4729} pre{overflow:auto;background:#eeeae1;padding:1rem}
 *{box-sizing:border-box} body{margin:0 auto;max-width:70rem;padding:2rem 4vw 6rem;background:#faf8f2;color:#112d3a;font:1.08rem/1.55 'Adwaita Sans',system-ui,sans-serif}
@@ -21,7 +21,7 @@ h3{font-size:1rem;color:#c4dfdb;margin:1rem 0 .6rem}
 svg{display:block;width:100%;height:auto;min-width:670px} section{overflow:auto}details{border-top:1px solid #bdceca}summary{padding:1rem .4rem}span{float:right;color:#006e68}
 table{width:100%;border-collapse:collapse;margin-bottom:1rem}th,td{padding:.5rem .7rem;text-align:left;border-top:1px solid #d8e1dd;overflow-wrap:anywhere}td,th+th{text-align:right;font-variant-numeric:tabular-nums}td{white-space:nowrap}
 @media print{nav{display:none} section{overflow:visible} svg{min-width:0}body{padding:0}}
-</style></head><body><header>Richy &nbsp; / &nbsp; {{title}}</header><main>{{body}}</main>
+</style></head><body><header>{{name}} &nbsp; / &nbsp; {{title}}</header><main>{{body}}</main>
 <script nonce="view">
 const buttons = document.querySelectorAll('button')
 for(const button of buttons) button.onclick = () => {

@@ -285,10 +285,13 @@ def report(folder, run):
 
 
 def page(title, body):
+    from native import identity
+
     return (
         Path(__file__)
         .with_name("view.html")
-        .read_text()
+        .read_text(encoding="utf8")
+        .replace("{{name}}", esc(identity()["name"]))
         .replace("{{title}}", esc(title).replace("{", "&#123;"))
         .replace("{{body}}", body)
     )

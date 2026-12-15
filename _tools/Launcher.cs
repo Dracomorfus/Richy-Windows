@@ -16,7 +16,6 @@ public sealed class RichyKeys : NativeWindow, IDisposable {
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int state);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
 
-    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
     private readonly int command;
     public Action<int> Dispatch;
     public RichyKeys(string id, int message) {

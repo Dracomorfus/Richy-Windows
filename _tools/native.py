@@ -6,8 +6,30 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_NAME = "Richy"
+
+
+def display_name(value):
+    """One local label shared by setup, Windows UI, terminal titles and new chats."""
+    if not isinstance(value, str):
+        raise ValueError("Enter a name or leave it blank for Richy.")
+    name = unicodedata.normalize("NFC", value.strip(" ")) or DEFAULT_NAME
+    if (
+        not name[0].isalpha()
+        or any(not (c.isalnum() or unicodedata.category(c).startswith("M") or c in " -'’") for c in name)
+        or len(name.encode("utf-16-le")) > 48
+    ):
+        raise ValueError("Start with a letter. Use up to 24 characters, including spaces, hyphens or apostrophes.")
+    return name
+
+
+def identity(machine=None):
+    machine = config() if machine is None else machine
+    name = display_name(machine.get("name", DEFAULT_NAME))
+    return dict(name=name, initial=name[0].upper()[0])
 
 
 def tool_paths(env, registered):

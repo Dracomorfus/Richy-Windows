@@ -13,7 +13,7 @@ import sys
 import time
 
 import connections
-from native import ROOT, home, local, save, config
+from native import ROOT, config, home, identity, local, save
 
 DEFAULTS = {"new": "Ctrl+Alt+Shift+R", "menu": "Ctrl+Alt+Space", "dropdown": "Ctrl+Alt+Backtick"}
 ACTIONS = ("menu", "new", "dropdown", "models", "stop")
@@ -53,11 +53,16 @@ def folder():
     return local() / "launcher" / identifier()
 
 
+def icon_path(initial):
+    return folder() / f"monogram-{ord(initial):x}.ico"
+
+
 def command(drop, terminal, python, root):
     # Windows Terminal parses semicolons as command separators, even inside a quoted path.
     if any(";" in str(path) for path in (root, python)):
         raise ValueError("Use installation paths without semicolons for Windows Terminal.")
-    title = "Richy Drop-down " + identifier()[-6:] if drop else "Richy"
+    brand = identity()
+    title = brand["name"] + (" Drop-down " + identifier()[-6:] if drop else "")
     args = [
         "-w",
         "new",
@@ -128,7 +133,17 @@ def status():
     return dict(running=running, shortcuts={k: v["label"] for k, v in options().items()}, **details)
 
 
-def shortcut(install, startup):
+def refresh_shortcuts(old, new):
+    # A name change must never opt the user into shortcuts or startup.
+    if folder().is_dir():
+        try:
+            shortcut(False, False, previous=old["name"], brand=new)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError("Could not update Start shortcuts. Check for a conflicting name.") from exc
+
+
+def shortcut(install, startup, *, previous=None, brand=None):
+    brand = brand or identity()
     python = Path(sys.executable).with_name("pythonw.exe")
     if install and not python.exists():
         raise ValueError("Start menu links need Windows pythonw.exe.")
@@ -137,7 +152,8 @@ def shortcut(install, startup):
         for action in ("menu", "start")
     }
     body = dict(
-        python=str(python), root=str(ROOT), owner=identifier(), install=install, startup=startup, **arguments
+        python=str(python), root=str(ROOT), owner=identifier(), install=install, startup=startup,
+        previous=previous, icon=str(icon_path(brand["initial"])), **brand, **arguments
     )
     return json.loads(
         subprocess.run(
@@ -181,12 +197,15 @@ def start(action):
     if not python.is_file():
         python = Path(sys.executable)
     (folder() / "status.json").unlink(missing_ok=True)
+    brand = identity()
     request = dict(
+        **brand,
+        icon=str(icon_path(brand["initial"])),
         root=str(ROOT),
         workspace=str(home() / "MCPFS"),
         identity=identifier(),
         keys=options(),
-        initial=0 if action == "start" else ACTIONS.index(action) + 1,
+        initialAction=0 if action == "start" else ACTIONS.index(action) + 1,
         message=MESSAGE,
         status=str(folder() / "status.json"),
         settings=str(connections.settings_file(ROOT)),
@@ -266,7 +285,7 @@ if __name__ == "__main__":
     except (OSError, ValueError, subprocess.SubprocessError, KeyError) as exc:
         message = str(exc)
         if not sys.stderr and os.name == "nt":
-            ctypes.windll.user32.MessageBoxW(None, message, "Richy", 16)
+            ctypes.windll.user32.MessageBoxW(None, message, identity()["name"], 16)
         else:
             print(message, file=sys.stderr)
         sys.exit(1)

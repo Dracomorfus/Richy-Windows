@@ -9,7 +9,33 @@ from providers import locate
 import sys
 import connections
 import providers
-from native import ROOT, config, local, save
+from native import ROOT, config, display_name, identity, local, save
+
+
+def save_profile(machine):
+    old, new = identity(), identity(machine)
+    refresh = sys.platform == "win32" and old != new
+    if refresh:
+        import launcher
+
+        launcher.refresh_shortcuts(old, new)
+    save(local() / "machine.json", machine)
+    if refresh and launcher.endpoint():
+        launcher.stop()
+        launcher.start("start")
+
+
+def ask_name():
+    current = identity()["name"]
+    while True:
+        try:
+            answer = input(
+                f"Would you like to change Richy's name for Windows and new chats? "
+                f"Type a name or press Enter to keep {current} > "
+            )
+            return display_name(answer or current)
+        except ValueError as error:
+            print(error)
 
 
 def github():
@@ -39,6 +65,7 @@ def location(raw):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--home")
+    p.add_argument("--name", type=display_name, help="Display name for this PC. Use Richy to reset.")
     p.add_argument("--drive", help="Dedicated folder inside Google Drive for desktop, or off")
     p.add_argument("--tracker", choices=connections.TRACKERS)
     p.add_argument("--project", type=int)
@@ -70,6 +97,8 @@ def main():
     if args.guide:
         if not sys.stdin.isatty():
             p.error("Guided setup requires a terminal.")
+        if args.name is None:
+            args.name = ask_name()
         args.provider = input("Choose codex, claude, opencode or grok [codex] > ").strip() or "codex"
         connections.client(args.provider)
         args.model = input("Model ID (required for Grok, blank for default) > ").strip() or None
@@ -130,6 +159,8 @@ def main():
         raw = input("Absolute folder for private Richy files and state > ").strip()
     path = location(raw)
     machine.update(home=str(path), github=user)
+    if args.name is not None:
+        machine["name"] = args.name
     if args.drive == "off":
         machine.pop("drive", None)
     elif args.drive:
@@ -144,6 +175,7 @@ def main():
         v is not None
         for v in (
             args.home,
+            args.name,
             args.drive,
             args.project,
             args.slots,
@@ -179,7 +211,7 @@ def main():
         for f in ("MCPFS", "state", "03_handoff/records", "memory/entries"):
             (path / f).mkdir(parents=True, exist_ok=True)
         connections.save(ROOT, settings)
-        save(local() / "machine.json", machine)
+        save_profile(machine)
     verified = {}
     if args.verify:
         if settings["tracker"] == "github":

@@ -10,7 +10,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 from uuid import uuid4
-from native import home
+from native import home, identity
 from show import visuals
 from sync import ordinary
 
@@ -143,7 +143,7 @@ def launch(kind, location):
 def show(
     kind="auto",
     target=None,
-    title="Richy",
+    title=None,
     steps=None,
     preview=False,
     label=None,
@@ -153,6 +153,8 @@ def show(
     note="",
     at="0",
 ):
+    if title is None:
+        title = identity()["name"]
     if kind not in KINDS or style not in ("bars", "line", "share"):
         raise ValueError("Unsupported view")
     if kind == "auto":
@@ -219,7 +221,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("kind", nargs="?", default="auto", help="URL, path, or " + ", ".join(KINDS))
     p.add_argument("target", nargs="?")
-    p.add_argument("--title", default="Richy")
+    p.add_argument("--title")
     p.add_argument("--steps", nargs="+")
     p.add_argument("--preview", action="store_true")
     p.add_argument("--interactive", action="store_true")
