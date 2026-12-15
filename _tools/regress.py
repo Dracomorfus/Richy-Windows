@@ -110,6 +110,7 @@ def main():
         ".agents/skills/web-designer/agents/*.yaml",
         ".agents/skills/web-designer/package*.json",
         ".codex/hooks.json",
+        "_tools/approval_review/index.html",
         "_tools/show/view.html",
     ):
         for path in sorted(ROOT.glob(pattern)):

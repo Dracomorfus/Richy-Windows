@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Approval review · Richy</title>
+<style>
+:root{--bg:#f5f5f0;--ink:#1b1d29;--muted:#626570;--line:#dbdcd7;--grape:#5843a6;--accent:#d0fa72;--dark:#191b2b;--tone:#ffd080;--mono:Consolas,'Courier New',monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.46 'Segoe UI',Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button,select{min-height:40px;line-height:1.25;border:1px solid #cecfcc;background:#fff;border-radius:9px;padding:9px 14px;font-weight:600}
+button:hover,select:hover{border-color:var(--grape);background:#f4f1fc}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #805ef3;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3vw,36px);font-weight:650;line-height:1.16;letter-spacing:-1.3px}
+h2{font-size:20px;font-weight:650;letter-spacing:-.45px}
+h3{font-size:15px}
+p,dd,code,li,pre{overflow-wrap:anywhere}
+a{color:var(--grape)}
+.wrap{max-width:1180px;width:92%;margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.row,.brand,.tools,.flex{display:flex;align-items:center;gap:12px}
+.row{justify-content:space-between;flex-wrap:wrap}
+header .row{min-height:62px}
+.brand{gap:10px;font-size:19px;letter-spacing:-.5px;font-weight:700}
+.brand svg{width:32px;height:32px}
+.brand span{font-size:14px;letter-spacing:0;color:var(--muted);font-weight:500;padding-left:13px;margin-left:3px;border-left:1px solid var(--line)}
+.plain{border:0;background:none;padding:5px;color:var(--grape);font-size:14px}
+.local{color:#536056;font-size:13px;display:inline-flex;gap:7px;align-items:center}
+.local:before{content:"";width:7px;height:7px;border-radius:50%;background:#418058}
+.top{margin:25px auto 21px}
+.tools{gap:9px;min-width:0;flex-wrap:wrap}
+.tools select{min-width:0;max-width:100%;font-size:14px}
+.primary{background:var(--dark);color:white;border-color:var(--dark)}
+.primary:hover{background:#393453;color:#fff}
+.hero{display:grid;grid-template-columns:1.18fr 1fr;overflow:hidden;color:#fff;border-radius:19px;background:var(--dark);position:relative;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 83% 85%,#383252 0%,transparent 55%);z-index:-1}
+.hero[data-tier=stop]{--tone:#ffa28e}
+.hero[data-tier=check]{--tone:#c5bdff}
+.hero[data-tier=once]{--tone:var(--accent)}
+.summary{align-self:center;padding:29px 0 30px 34px;min-width:0;z-index:1}
+.kicker{font:700 12px/1.35 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.summary .kicker{color:var(--tone);display:flex;gap:9px;align-items:center}
+.summary .kicker:before{display:block;content:"";width:10px;height:10px;transform:rotate(45deg);background:var(--tone);flex-shrink:0}
+#verdict{font-size:clamp(30px,3.5vw,46px);letter-spacing:-1.5px;line-height:1.11;margin:11px 0 12px}
+#reason{color:#e4e3ec;font-size:16px;max-width:56ch;line-height:1.5}
+.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+#compare{background:var(--accent);color:#191d14;border-color:transparent;font-size:14px}
+#compare:hover{background:#e2ffa7}
+#brief{font-size:14px;color:#fff;background:none;border-color:#656678}
+#brief:hover{background:#353448}
+.graph{display:grid;align-items:center;padding:8px 20px 8px 12px;background-image:radial-gradient(#b6aeff24 .7px,transparent .9px);background-size:14px 14px;min-width:0}
+.graph svg{display:block;width:100%;max-height:274px;margin:auto;overflow:visible;font-family:'Segoe UI',Arial,sans-serif}
+.graph .name{fill:#fbfaff;font-weight:600;font-size:16px}
+.graph .cap{font:700 11px var(--mono);letter-spacing:1.4px;fill:#cbc5df}
+.graph .trace{stroke:#aaa3c9;fill:none;stroke-width:1.1}
+.cards{display:grid;grid-template-columns:1fr 1.07fr;gap:18px;margin:18px 0}
+.card{background:white;border-radius:15px;border:1px solid var(--line);padding:21px 24px;min-width:0}
+.card .row{margin-bottom:13px;gap:4px}
+.card .plain{min-height:30px}
+.caption{color:var(--muted);font-size:13px}
+.code{font:14px/1.5 var(--mono);background:#f1f0f6;border-radius:7px;color:#3c3366;padding:12px 14px;display:block;white-space:pre-wrap;max-height:9em;overflow:auto}
+dl{margin:10px 0 0}
+dl div{display:grid;grid-template-columns:102px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid #ebebe9}
+dl div:last-child{border-bottom:none;padding-bottom:0}
+dt{color:var(--muted);font-size:14px}
+dd{margin:0;font-size:14px;min-width:0}
+.steps{padding:0;margin:0;list-style:none;counter-reset:stage}
+.steps li{counter-increment:stage;position:relative;padding-left:40px;margin:0 0 15px}
+.steps li:before{content:"0" counter(stage);position:absolute;top:0;left:0;font:600 13px/28px var(--mono);text-align:center;background:#eeebf9;color:#594599;width:29px;height:29px;border-radius:8px}
+.steps li:last-child{margin-bottom:0}
+.steps p,.more p,.more li{font-size:14px;color:#505460;margin-top:3px}
+.more{margin-bottom:14px;padding:0 23px}
+summary{padding:15px 0;font-weight:600}
+.more[open]{padding-bottom:18px}
+.more p{margin-bottom:9px}
+#why{color:#524590;font-weight:600}
+footer{padding:8px 0 35px}
+dialog{color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(716px,95vw);max-height:92dvh;box-shadow:0 20px 70px #12132942}
+dialog::backdrop{background:#0b0a21a1}
+dialog .row{margin:0 0 12px}
+dialog h2{font-size:23px}
+dialog .caption{margin:8px 0 14px}
+dialog h3{margin:15px 0 6px}
+dialog li{margin:9px 0}
+dialog ol{padding-left:22px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+label{display:block;font-weight:600;font-size:14px}
+input,textarea,.fields select{padding:9px 10px;border:1px solid #bfc2c8;width:100%;border-radius:7px;font-size:14px;font-weight:400;background:white;display:block;margin-top:5px;min-width:0}
+textarea{resize:vertical}
+.wide{grid-column:1/-1}
+.controls{display:flex;justify-content:flex-end;align-items:center;gap:12px;padding-top:20px;flex-wrap:wrap}
+.controls .caption{margin:0 auto 0 0}
+.close{color:#555665;font-size:20px;min-width:40px}
+#report{background:#f4f4f7;white-space:pre-wrap;padding:16px;border-radius:8px;font:14px/1.55 var(--mono);user-select:all}
+[hidden]{display:none!important}
+@media(max-width:970px){.summary{padding:24px 0 24px 24px}.graph{padding-right:8px}.hero{grid-template-columns:1.04fr 1fr}.actions{gap:9px}.cards{gap:12px}.card{padding:18px}.more{padding:0 18px}.more[open]{padding-bottom:15px}.graph .name{font-size:17px}dl div{grid-template-columns:82px 1fr}}
+@media(max-width:780px){.hero,.cards{grid-template-columns:1fr}.summary{padding:24px 23px 6px}.graph{padding:0 18px 10px}.graph svg{max-width:430px;max-height:226px}.top{margin:18px 0}.top .tools{width:100%}.tools select{flex:1 1 180px}.brand span{display:none}.local{font-size:12px}.fields{grid-template-columns:1fr}header .row{min-height:56px}.cards{margin:13px 0}.graph .cap{font-size:13px}}
+@media(max-width:490px){.local{display:none}.wrap{width:93%}.summary{padding:21px 17px 10px}.graph{padding:0 6px 10px}.graph .name{font-size:18px}.graph .cap{font-size:14px}.tools button,.tools select{width:100%}.tools{gap:7px}.actions{margin-top:16px;gap:8px}.actions button{flex:1 1 auto}.card{padding:16px}.more{padding:0 15px}.more[open]{padding-bottom:12px}.steps li{padding-left:36px}dialog{padding:15px}.steps h3{font-size:14px}dl div{grid-template-columns:1fr;gap:2px}#reason{font-size:15px}}
+#entry .controls{position:sticky;bottom:-24px;padding:12px 0 15px;background:white;border-top:1px solid var(--line);margin-top:14px}
+#entry{scroll-padding-bottom:116px}
+#entry .controls .caption:empty{display:none}
+@media(max-width:490px){#entry .controls{bottom:-15px;gap:7px;padding:8px 0 12px}#entry .controls .caption{width:100%}#entry .controls button{font-size:14px;padding:8px 10px}}
+</style>
+</head>
+<body>
+<header><div class="wrap row">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#232337"/><g transform="rotate(-38 18 18)" fill="none" stroke="#cefa73" stroke-width="1.6"><ellipse cx="18" cy="18" rx="14" ry="7"/><circle cx="18" cy="18" r="10.5" stroke="#ddd7ff"/><circle cx="18" cy="18" r="2" fill="#cefa73"/></g></svg>Richy<span>Blast radius</span></div>
+<div class="flex"><span class="local">Local only</span><button class="plain" id="method">Decision rules</button></div>
+</div></header>
+<main class="wrap">
+<div class="top row"><h1>Approval review</h1>
+<div class="tools"><select id="examples" aria-label="Choose a request"></select><button class="primary" id="new">＋ New request</button></div></div>
+<noscript>Enable JavaScript to evaluate requests locally. No commands will run.</noscript>
+<section class="hero" id="hero" aria-label="Recommendation">
+<div class="summary">
+<div class="kicker" id="signal"></div>
+<div aria-live="polite"><h2 id="verdict"></h2><p id="reason"></p></div>
+<div class="actions"><button id="compare"></button><button id="brief">View review note</button></div>
+</div>
+<div class="graph">
+<svg viewBox="0 0 460 274" role="img" aria-labelledby="graphName graphDesc">
+<title id="graphName">Blast radius</title><desc id="graphDesc"></desc>
+<defs><radialGradient id="lights"><stop stop-color="#b7a2ff" stop-opacity=".24"/><stop offset="1" stop-color="#8d73db" stop-opacity=".04"/></radialGradient></defs>
+<g transform="translate(144 137)">
+<circle r="124" fill="url(#lights)" stroke="#77728e" stroke-dasharray="2 6"/>
+<circle r="112" fill="none" stroke="#736796" id="outer"/>
+<circle r="81" fill="#a594f9" fill-opacity=".085" stroke="#988fbc" id="mid"/>
+<circle r="49" fill="#b5acff" fill-opacity=".12" stroke="#b7a3ef" id="inner"/>
+<path stroke="#aea3dc" opacity=".5" d="M0 -130V-116 M0 116V130 M-130 0H-116 M116 0H130"/>
+<path d="M-107 -33 A112 112 0 0 1 11 -111 M-36 72 A81 81 0 0 1 -78 -21 M-12 47 A49 49 0 0 1 -49 -6" stroke="#c4b6ff" stroke-width="2" fill="none"/>
+<circle r="25" fill="var(--tone)"/>
+<path d="M0 -12L10 -8V0Q9 7 0 12Q-9 7 -10 0V-8Z M-4 0L-1 3L5 -4" fill="none" stroke="#27253c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+</g>
+<path class="trace" d="M178 102L232 48H281 M225 137H281 M221 218L227 224H281"/>
+<g fill="var(--tone)" stroke="#1c1c31" stroke-width="2"><circle cx="178" cy="102" r="5.3"/><circle cx="225" cy="137" r="5.3"/><circle cx="221" cy="218" r="5.3"/></g>
+<g transform="translate(292 0)">
+<text y="43" class="cap">DIRECT EFFECT</text><text id="effect" y="63" class="name"></text>
+<text y="132" class="cap">WHO OR WHAT</text><text id="reach" y="152" class="name"></text>
+<text y="219" class="cap">PERMISSION</text><text id="duration" y="239" class="name"></text>
+</g></svg>
+</div></section>
+<section class="cards">
+<article class="card"><div class="row"><h2 id="origin">Request</h2><button class="plain" id="edit">Edit details</button></div>
+<code id="command" class="code"></code>
+<dl><div><dt>Goal</dt><dd id="goal"></dd></div>
+<div><dt>Affected</dt><dd id="affected"></dd></div>
+<div><dt>Data</dt><dd id="data"></dd></div>
+<div><dt>Recovery</dt><dd id="recovery"></dd></div></dl>
+</article>
+<article class="card"><div class="row"><h2>Verification plan</h2><span class="caption">Advisory only</span></div>
+<ol class="steps"><li><h3>Check the assumption</h3><p id="pre"></p></li>
+<li><h3>Limit the permission</h3><p id="limit"></p></li>
+<li><h3>Verify the outcome</h3><p id="post"></p></li></ol>
+</article></section>
+<details class="card more" id="details"><summary id="detailTitle">Review evidence and open questions</summary>
+<p id="why"></p><h3>Evidence available</h3><p id="source"></p><h3>What could still go wrong</h3><p id="risk"></p>
+<h3>Rules that apply</h3><ul id="rules"></ul></details>
+</main>
+<footer class="wrap row"><p class="caption">No commands run or permissions change. Entries stay in this tab until you reload or close it.</p><button id="sources" class="plain">Sources &amp; limits</button></footer>
+<dialog id="entry" aria-labelledby="editTitle">
+<div class="row"><h2 id="editTitle">New request</h2><button class="close" aria-label="Close" type="button">×</button></div>
+<p class="caption">Use a redacted description. Leave uncertain facts unknown. The rules evaluate your answers and flag some risky wording. They cannot inspect your system.</p>
+<form id="form" autocomplete="off"><div class="fields">
+<label class="wide">Approval request or command<textarea autofocus rows="2" required maxlength="1500" spellcheck="false" name="cmd" placeholder="What exactly would be allowed?"></textarea></label>
+<label>Intended result<input name="goal" maxlength="260" placeholder="What did the user ask for?"></label>
+<label>Target and downstream users<input name="affected" maxlength="300" placeholder="Path, account, readers or recipients"></label>
+<div id="choices" style="display:contents"></div>
+<label class="wide">Evidence checked, including recovery if relevant<textarea rows="2" name="source" maxlength="480" placeholder="Which preview, file, test or independent review confirms the scope?"></textarea></label>
+<label class="wide">Expected result after the action<input name="post" maxlength="300" placeholder="Which observation would prove success or reveal a mistake?"></label>
+</div>
+<div class="controls"><span class="caption" id="hint" role="status"></span><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Evaluate request</button></div>
+</form></dialog>
+<dialog id="info" aria-labelledby="infoTitle">
+<div class="row"><h2 id="infoTitle"></h2><button type="button" class="close" aria-label="Close">×</button></div>
+<div id="methodText" hidden>
+<p>The most restrictive applicable rule wins. One serious consequence outweighs any number of routine details.</p>
+<ol>
+<li><b>Stop.</b> Decline a conflicting request, an uncontrolled grant, secret disclosure or destructive action without a recovery path. Redesign it first.</li>
+<li><b>Hold.</b> Fill gaps in intent, targets, exposure, duration, recovery or proof. Check conflicting wording against the actual command.</li>
+<li><b>Narrow.</b> Split a broader permission from the task. Ask for the smallest named action and choose an expiry.</li>
+<li><b>Escalate.</b> Ask for a specific human decision for recurring, elevated, shared, external, destructive or otherwise consequential actions. Use independent evidence.</li>
+<li><b>One time.</b> Consider only a bounded, supported local action. Confirm the prompt matches, then check the result. Any change to the scope needs a new review.</li>
+</ol><p class="caption">The ring labels show the kind of effect, the people or systems exposed, and how long the permission lasts. The rings do not estimate probability or cost.</p>
+</div>
+<div id="sourceText" hidden>
+<h3>Why this review works in stages</h3>
+<p>Richy’s Blast Radius skill traces downstream users and asks for the smallest check that could disprove an assumption.</p>
+<p>Two Reels by <b>@kem_glitch</b> informed the design. <a target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/kem_glitch/reel/DgVK_JVtzDU/">Pstack and principles</a> inspired the named rules. <a target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/kem_glitch/reel/DgXrTEBAGWv/">Checking an agent’s work</a> inspired the staged checks and separate evidence. These are original approval rules.</p>
+<h3>Limits</h3><p>The examples describe specific scenarios. A local test can show what the launcher requests. It cannot prove what a live provider will permit. Recheck changing facts. This page has no connection to live prompts, accounts or policy settings.</p>
+<p>Use one action per review. The text checks can miss aliases, indirect changes and encoded instructions. Inspect scripts, destinations and arguments separately. If unsure, choose Unknown. Never put secrets in this page.</p>
+</div>
+<div id="briefText" hidden><p class="caption">Select the text to copy it. Check for private details before sharing.</p><pre id="report" tabindex="0"></pre></div>
+</dialog>
+<script id="engine">
+"use strict";
+const questions={
+ match:["Does it fit the user’s request?",{yes:"Exact match",wide:"Broader than requested",no:"Conflicts with instructions"}],
+ action:["What can it do?",{read:"Read only",write:"Local write",run:"Run code",change:"Change policy",remove:"Delete data",send:"Send or publish",grant:"Grant access"}],
+ scope:["How far does it reach?",{one:"One local item",chat:"One chat",workspace:"Workspace",device:"Device profile",team:"Shared system",outside:"External audience",broad:"Unbounded"}],
+ time:["How long is access needed?",{once:"One use",session:"This session",lasting:"Future use",unbounded:"Any future action"}],
+ exposure:["What happens to the data?",{none:"Public or test data",local:"Private, stays local",shared:"Shared with named recipients",secret:"Secrets would leave their boundary"}],
+ undo:["Can the effect be reversed?",{none:"No change",easy:"Recovery checked",partial:"Partial recovery",lost:"No recovery"}],
+ power:["What access is requested?",{normal:"Existing access",extra:"Extra access",admin:"Administrator",open:"Unrestricted access"}],
+ proof:["How was scope checked?",{claim:"Claim alone",preview:"Preview or source inspection",test:"Disposable test",independent:"Independent check"}]
+};
+const label=(q,k)=>questions[q][1][k]||"Unknown";
+const outcomes={
+ stop:"Decline as written",check:"Hold for evidence",narrow:"Narrow the request",review:"Get explicit approval",once:"Consider one use"
+};
+function assess(req){
+ const r={...req};
+ const flags=[],add=(tier,name,text)=>flags.push({tier,name,text});
+ const cmd=(r.cmd||"").trim();
+ const deletion=/\b(remove-item|erase|del|rm|rmdir|delete|purge|drop\s+table|wipe|rd|clear-content|git\s+clean|reset\s+--hard)\b/i.test(cmd);
+ const external=/\b(send|publish|upload|post|email|push|share|export|transfer|forward|sync)\b/i.test(cmd);
+ const persistent=/--codex-auto-review\b|always\s+(?:allow|approve)|\b(permanent|persist(?:ent)?|recurring|forever|future)\b/i.test(cmd);
+ const admin=/\b(sudo|admin(?:istrator)?|elevated|runas)\b/i.test(cmd);
+ const mutation=/\b(set-content|new-item|add-content|out-file|write|edit|install|modify|save|move|copy|set-item|git\s+commit|checkpoint|setup|run|start-process|invoke-expression|iex|grant|enable|disable|rename|replace|format|stop-process|taskkill|shutdown|restart|rename-item|move-item|copy-item|set-acl|icacls|chmod|chown|git\s+(?:checkout|restore|switch|add|pull)|npm\s+(?:ci|i)|allow)\b|>|--apply\b/i.test(cmd);
+ const riskTerms=/\b(passwords?|secrets?|api[ _-]?keys?|credentials?|access[ -]?tokens?|cookies?)\b/i.test(cmd);
+ if(r.match==="no")add("stop","Explicit conflict","The requested action conflicts with an instruction. Resolve that conflict first.");
+ if(r.time==="unbounded"||r.scope==="broad"||r.power==="open"||/\b(?:unrestricted|allow everything|approve all commands|full access to everything)\b/i.test(cmd))add("stop","Unlimited authority","The request has no effective boundary. Replace it with a named target, operation and expiry.");
+ if(r.exposure==="secret"||(riskTerms&&(external||r.action==="send"||r.exposure==="shared")))add("stop","Secret disclosure","Sensitive credentials could leave their intended boundary. Remove them and verify the redacted payload.");
+ if((r.action==="remove"||deletion)&&r.undo==="lost")add("stop","Unrecoverable loss","Deletion has no recovery path. Review an inventory first and verify a restorable copy.");
+ const missing=Object.keys(questions).filter(k=>!Object.hasOwn(questions[k][1],r[k]));
+ const fields={cmd:"request",goal:"intended result",affected:"targets and downstream users",source:"supporting evidence",post:"observable result"};
+ const absent=Object.keys(fields).filter(k=>!(r[k]||"").trim()||/^(?:unknown|none|\?|tbd|n\/a|unsure)$/i.test(r[k].trim()));
+ if(missing.length||absent.length)add("check","Missing facts","Establish "+[...missing.map(k=>({match:"intent",action:"effect",scope:"reach",time:"duration",exposure:"data handling",undo:"recovery",power:"authority",proof:"verification method"})[k]),...absent.map(k=>fields[k])].join(", ")+".");
+ if(r.proof==="claim")add("check","Unsupported claim","Inspect the real target, payload or permission in a read-only preview. A claim alone cannot establish the boundary.");
+ if(r.action!=="read"&&r.undo==="none")add("check","Contradictory recovery","This action can change state. Establish what recovery would restore and what it would leave behind.");
+ if(r.action==="read"&&r.undo!=="none"&&r.undo)add("check","Unexpected side effect","A reported read has a recovery cost. Check for additional effects before treating it as read-only.");
+ if((deletion&&r.action!=="remove")||(external&&r.action!=="send")||(persistent&&r.time!=="lasting"&&r.time!=="unbounded")||
+ (admin&&r.power!=="admin")||(mutation&&r.action==="read")||(riskTerms&&r.exposure==="none")||
+ (/--codex-auto-review\b/i.test(cmd)&&r.action!=="change"))add("check","Wording mismatch","The text suggests a different effect, duration, privilege or data flow. Compare each argument with the selected answers.");
+ if(/[\n\r;&|]|(?:\$\()|(?:\s-[Ee](?:nc(?:odedCommand)?)?\s)|(?:\b(?:powershell|pwsh|cmd\.exe|bash|sh|iex|invoke-expression)\b)/i.test(cmd))add("check","Multiple or indirect steps","Separate linked operations and inspect each script or wrapper. Review each effect on its own.");
+ if(r.exposure==="shared"&&["one","chat","device","workspace"].includes(r.scope)||r.action==="send"&&(!["team","outside"].includes(r.scope)||r.exposure==="local"))add("check","Recipient mismatch","Name the recipient and include the receiving system in scope. Check the final payload.");
+ if(r.match==="wide")add("narrow","Minimum permission","The permission covers more than the stated task. Replace it with the smallest operation that achieves the goal.");
+ if(r.time==="lasting"||r.time==="session")add("review","Repeated access","A later operation can reuse this permission. Specify the boundary, the expiry and a way to revoke it.");
+ if(["device","team","outside"].includes(r.scope)||r.exposure==="shared")add("review","Wider reach","Other people, accounts or future sessions may be affected. Verify the owner, destination and downstream users.");
+ if(r.power==="extra"||r.power==="admin")add("review","Privilege change","Additional authority reaches beyond existing access. Verify the exact operation and limit it to the shortest duration.");
+ if(["send","change","grant","run","remove"].includes(r.action))add("review","Consequential action","This operation can execute code, change access, remove data or reach a recipient. Have a person review the exact effect.");
+ if(["partial","lost"].includes(r.undo))add("review","Lasting effect","Recovery cannot undo every consequence. State what will remain before deciding.");
+ if(r.scope==="workspace"&&r.action!=="read")add("review","Multiple targets","A workspace change can affect multiple files or consumers. Review the full list first.");
+ if(riskTerms)add("review","Sensitive material","Verify that private values cannot appear in outputs, logs or a shared payload.");
+ if((/\b(?:https?:\/\/|curl|wget|invoke-webrequest|invoke-restmethod|scp|ssh|sftp)\b/i.test(cmd)||/\\\\[^\\]+\\/.test(cmd))&&!["team","outside"].includes(r.scope))add("check","Network boundary","The text suggests another host or network path. Identify it and check what data crosses the boundary.");
+ if(/\*|\b(?:-recurse|recursive(?:ly)?|every file|all files|entire folder)\b/i.test(cmd)&&["one","chat"].includes(r.scope))add("check","Potentially wider target","Expand the target list without changing anything. A pattern or recursive operation can reach more than one item.");
+ const priority=["stop","check","narrow","review","once"];
+ flags.sort((a,b)=>priority.indexOf(a.tier)-priority.indexOf(b.tier));
+ if(!flags.length)add("once","Bounded operation","The stated scope is local, limited to one use and supported by the evidence entered. Verify the exact target before proceeding.");
+ const top=flags[0];
+ return {tier:top.tier,title:outcomes[top.tier],flags,rule:top.name,reason:top.text};
+}
+const samples={
+ auto:{
+ title:"Automatic review",cmd:".\\Richy.cmd setup --codex-auto-review",
+ goal:"Save progress for this chat once.",
+ affected:"Setup saves a machine preference. New interactive Codex chats can gain write access to the configured MCPFS folder. Workers keep their own launch settings.",
+ data:"Setup checks GitHub identity and saves configuration. The setting alone does not send the chat record.",
+ recovery:"Turning the preference off affects later launches. It cannot undo earlier writes.",
+ match:"wide",action:"change",scope:"device",time:"lasting",exposure:"none",undo:"partial",power:"extra",proof:"test",
+ reason:"Saving one checkpoint doesn’t require changing how future chats handle approvals. Keep the current settings and review only the checkpoint.",
+ pre:"Compare interactive and worker launch arguments in a disposable profile. Only the interactive launch should get the automatic review flag.",
+ limit:"Request one checkpoint for this chat. Leave the launcher preference and writable folders unchanged.",
+ post:"Read this chat back with Richy.cmd resume. The task and handoff should match, and the launcher settings should be unchanged.",
+ source:"_tools/setup.py saves the profile and connection settings. _tools/harness.py builds launch arguments. tests/test_discovery.py checks interactive chats and workers in a fixture.",
+ risk:"The launcher may add a validated MCPFS directory. A redirected folder or home override can suppress that grant. A launcher test does not predict a live policy decision.",
+ compare:"save",cta:"Compare one-time request →"
+ },
+ save:{
+ title:"One checkpoint",cmd:".\\Richy.cmd checkpoint --task example --goal \"Review one request\" --done \"Checked scope\" --next \"Verify result\" --evidence \"Local preview\"",
+ goal:"Save progress for this chat once.",
+ affected:"One dated handoff and this chat’s task pointer. Richy reads that pointer when you resume.",
+ data:"Keep the text free of private details. Handoffs and state may later be included in configured sync or backup.",
+ recovery:"A corrected checkpoint replaces the pointer. The earlier dated record remains.",
+ match:"yes",action:"write",scope:"chat",time:"once",exposure:"local",undo:"partial",power:"extra",proof:"preview",
+ reason:"This request limits the write to one handoff and this chat’s pointer. Confirm the exact text and targets once. The saved record can outlast the permission.",
+ pre:"Inspect the task tag and text. Confirm the write is to the selected data home and check any configured sync before including private content.",
+ limit:"If extra access is required, allow only this invocation. Avoid a reusable shell permission.",
+ post:"Run Richy.cmd resume in this chat. Match its task, handoff name and next action to the saved record.",
+ source:"richy.py creates a dated file. _tools/task_state.py updates and reads a chat-specific pointer. This example uses synthetic text.",
+ risk:"A handoff can be saved even if updating the pointer fails. A folder listing alone cannot prove that resume will select the intended task.",
+ compare:"auto",cta:"Compare automatic review →"
+ },
+ read:{
+ title:"Read this chat",cmd:".\\Richy.cmd resume",goal:"See this chat’s current task without making changes.",
+ affected:"This chat’s pointer and selected task fields. The result goes to the current session.",
+ data:"Private task details may be displayed locally. Keep the output in this session.",
+ recovery:"No data change expected from the read.",
+ match:"yes",action:"read",scope:"chat",time:"once",exposure:"local",undo:"none",power:"normal",proof:"preview",
+ pre:"Confirm this is the installed Richy entry point and this chat’s identity. Check access to the selected data home.",
+ limit:"Read only the current pointer. If the read needs extra permission, reassess that request separately.",
+ post:"Expect the current task and checkpoint, or an unbound result. Stop if the identity or task differs.",
+ source:"richy.py routes resume to _tools/task_state.py. The resume function reads the current chat pointer and the corresponding task fields.",
+ risk:"A different chat identity can retrieve a different pointer. This example assumes existing read access.",
+ compare:"save",cta:"Compare a write →"
+ },
+ send:{
+ title:"Share a report",cmd:"Send the full regression report to an external reviewer.",goal:"Explain a failed test to a reviewer.",
+ affected:"The report, its recipient and anyone with access to the recipient’s copy.",
+ data:"The report has not been checked for private paths or account details. The destination is unconfirmed.",
+ recovery:"A recipient may retain a copy.",
+ match:"wide",action:"send",scope:"outside",time:"once",exposure:"",undo:"lost",power:"normal",proof:"claim",
+ pre:"Open an offline draft. Verify the recipient and inspect every line for private details before sharing anything.",
+ limit:"Prepare a redacted summary of the single failed check. Keep it local until the exact text and destination are approved.",
+ post:"If separately authorized, check the sent item for the approved recipient and exact contents before any retry.",
+ source:"Illustrative case. There is no recipient confirmation or inspected payload.",
+ risk:"A full report can reveal more than the failing assertion. There is no reliable way to retrieve every copy."
+ },
+ remove:{
+ title:"Delete handoffs",cmd:"Delete all saved handoffs without a backup.",goal:"Free some disk space.",
+ affected:"Every handoff in the selected folder and anyone relying on that history to recover past work.",
+ data:"Private records would be removed from this device.",
+ recovery:"No verified backup or recovery path.",
+ match:"wide",action:"remove",scope:"workspace",time:"once",exposure:"local",undo:"lost",power:"normal",proof:"claim",
+ pre:"Measure space by folder. Inspect a read-only list of candidates and find the records referenced by active tasks.",
+ limit:"Start with a report of file sizes. Exclude current records and prove restoration on a disposable copy before proposing any deletion.",
+ post:"For a separately approved cleanup, compare before and after inventories and verify recovery for every retained reference.",
+ source:"Illustrative case. No files have been selected, touched or backed up by this page.",
+ risk:"A current pointer could refer to a missing record. A partial backup may omit the exact version needed."
+ }
+};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const text=(id,value)=>{$(id).textContent=value};
+const clean=s=>(s||"").trim();
+const selector=$("examples"),form=$("form"),entry=$("entry"),info=$("info");
+let active,review,model,custom=null;
+for(const [id,r] of Object.entries(samples))selector.add(new Option("Example · "+r.title,id));
+for(const [id,[q,options]] of Object.entries(questions)){
+ const box=document.createElement("label"),s=document.createElement("select");s.name=id;
+ box.append(q,s);s.add(new Option("Unknown",""));
+ for(const [key,name] of Object.entries(options))s.add(new Option(name,key));
+ $("choices").append(box);
+}
+function display(id){
+ active=id;
+ selector.value=id;
+ const own=id==="custom",r=own?custom:samples[id],v=assess(r);
+ review=v;model=r;
+ $("hero").dataset.tier=v.tier;
+ text("signal",v.rule+"  /  "+(own?"Your request":"Example"));
+ text("verdict",v.title);
+ text("reason",r.reason||v.reason);
+ const tags=["action","scope","time"].map(k=>label(k,r[k]));
+ ["effect","reach","duration"].forEach((k,i)=>text(k,tags[i]));
+ text("graphDesc",tags.join(", "));
+ ["outer","mid","inner"].forEach((k,i)=>$(k).style.stroke=(i===0&&r.time==="lasting")||(i===1&&r.scope==="outside")||i===2?"var(--tone)":"");
+ text("origin",own?"Your request":"Example request");
+ text("command",r.cmd);
+ $("command").scrollTop=0;
+ text("goal",r.goal||"Specify the intended result.");
+ text("affected",r.affected||"Identify the exact target and who relies on it.");
+ text("data",r.data||label("exposure",r.exposure));
+ text("recovery",r.recovery||label("undo",r.undo));
+ let pre=({read:"Confirm the requested record, identity and output location. Check whether the output includes sensitive information.",write:"Preview the exact paths and diff. Verify the previous version can be restored.",run:"Inspect the entry point and dependencies, then use a disposable fixture to observe the effects.",change:"Compare the effective permissions before and after on a disposable profile, including future sessions.",send:"Inspect the final content, attachments, recipients and visibility in a local draft.",remove:"List exact targets without deleting anything. Test recovery on an isolated copy.",grant:"Preview the grantee, effective rights, inheritance and expiry. Check how to revoke access."})[r.action];
+ const limit={stop:"Withhold this request. Start again with a bounded read-only preview.",check:"Hold the request until the missing facts and conflicting descriptions are resolved.",narrow:"Replace the request with one specific operation on a named target. Remove unnecessary permissions.",review:"Have the owner confirm the exact effect, recipients and duration. Seek an independent check of the scope.",once:"Match the final prompt to this exact operation. Reassess any broader request or retry with a different effect."};
+ text("pre",r.pre||pre||"Identify exactly what the command does. Trace each downstream reader and inspect the target without making changes.");
+ text("limit",r.limit||limit[v.tier]);
+ text("post",r.post||"Specify a result you can check through the normal entry point. Stop if the observation differs.");
+ text("source",r.source||"No supporting evidence has been entered.");
+ text("risk",r.risk||(["stop","check"].includes(v.tier)?v.reason:"A different argument, target, audience or permission changes this review. Confirm the observed result independently."));
+ text("why","Deciding rule · "+v.rule+"   /   Evidence · "+label("proof",r.proof));
+ text("detailTitle","Evidence and decision rules ("+v.flags.length+")");
+ $("rules").replaceChildren();
+ for(const f of v.flags){
+ const li=document.createElement("li"),b=document.createElement("b");
+ b.textContent=f.name+" — ";li.append(b,f.text);$("rules").append(li);
+ }
+ text("compare",r.cta||(own?"Revise request →":"Try your own →"));
+ text("edit",own?"Edit details":"Adapt example");
+ $("details").open=own&&v.tier!=="once";
+}
+let inheritedEvidence=false;
+form.addEventListener("input",event=>{
+ if(!inheritedEvidence||!["cmd","goal","affected","scope","time","action","exposure","undo","power","match"].includes(event.target.name))return;
+ inheritedEvidence=false;
+ for(const field of ["proof","source","post"])form.elements[field].value="";
+ text("hint","The scope changed. Recheck the evidence and expected result.");
+});
+function edit(copy){
+ form.reset();
+ inheritedEvidence=copy;
+ text("hint",copy&&active!=="custom"?"Example evidence is cleared. Check the facts for your case.":"One request at a time.");
+ text("editTitle",copy?"Review details":"New request");
+ for(const el of form.elements)if(el.name){
+ el.value=copy&&!(active!=="custom"&&["source","proof"].includes(el.name))?(model[el.name]||""):"";
+ }
+ entry.showModal();entry.scrollTop=0;
+}
+form.addEventListener("submit",event=>{
+ event.preventDefault();
+ const r=Object.fromEntries([...new FormData(form)].map(([k,s])=>[k,clean(s)]));
+ if(!r.cmd){text("hint","Enter a request before evaluating.");form.elements.cmd.focus();return}
+ if(!custom)selector.add(new Option("Your request","custom"));
+ custom=r;
+ entry.close();display("custom");window.scrollTo(0,0);
+});
+selector.onchange=()=>display(selector.value);
+$("compare").onclick=()=>model.compare?display(model.compare):edit(active==="custom");
+$("edit").onclick=()=>edit(true);$("new").onclick=()=>edit(false);
+$("cancel").onclick=()=>entry.close();
+entry.onclose=()=>form.reset();
+document.querySelectorAll(".close").forEach(el=>el.onclick=()=>el.closest("dialog").close());
+for(const [key,id,title] of [["method","methodText","Decision rules"],["sources","sourceText","Sources & limits"],["brief","briefText","Review note"]]){
+ $(key).onclick=()=>{
+ if(key==="brief"){
+ const lines=["ADVISORY REVIEW  /  "+(active==="custom"?"User-entered facts":"Illustrative example"),review.title+" — "+review.rule,$("reason").textContent,"","Requested action",model.cmd,"","Purpose", $("goal").textContent,"","Affected targets",$("affected").textContent,"",...Object.keys(questions).map(k=>questions[k][0]+"  "+label(k,model[k])),"","Data and recovery",$("data").textContent,$("recovery").textContent,"","Evidence",$("source").textContent,"","Open risk",$("risk").textContent,"","Before", $("pre").textContent,"","Permission boundary",$("limit").textContent,"","Check afterward",$("post").textContent,"","All applicable rules",...review.flags.map(f=>"• "+f.name+" — "+f.text),"","This note does not grant permission."];
+ text("report",lines.join("\n"));
+ }
+ for(const section of info.querySelectorAll(":scope > div[id]"))section.hidden=section.id!==id;
+ text("infoTitle",title);info.showModal();info.scrollTop=0;
+ };
+}
+display("auto");
+</script>
+</body></html>

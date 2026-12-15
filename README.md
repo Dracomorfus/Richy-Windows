@@ -193,6 +193,19 @@ Chat IDs normally come from your agent. For a manual PowerShell trial set `$env:
 
 Here `HOME` means the data home selected during setup. For disposable tests only, set `RICHY_HOME` and `RICHY_LOCAL` to separate private directories.
 
+## Review an approval request
+
+Run `.\Richy.cmd approval review` to open the [local review page](_tools/approval_review/index.html). Compare a one-time checkpoint with a lasting permission, or enter a redacted request. The page gives a recommendation and a verification plan. It cannot run commands or change Codex settings.
+
+```powershell
+.\Richy.cmd approval review --preview
+.\Richy.cmd approval trial
+.\Richy.cmd approval observe
+.\Richy.cmd approval observe --watch
+```
+
+The optional trial tests fixed commands in disposable profiles. The observer prints aggregate shell escalation counts from the current Codex chat. It cannot tell who answered a prompt. See [scope, evidence and limits](_tools/approval_review/README.md) before interpreting the results.
+
 ## Optional backups and restore
 
 `.\Richy.cmd backup status` shows what's enabled. Connecting a destination does not upload files. Each save creates a separate encrypted snapshot, then downloads it to verify the bytes. Use a long unique passphrase and keep it in a password manager. Recovery requires the passphrase even on a new machine.
