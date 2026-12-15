@@ -1,4 +1,6 @@
 # Resume this chat
+In Codex, run `.\Richy.cmd resume` and any hardware check (`.\Richy.cmd vm plan`) as separate commands, each in its own shell call. Combining either with other PowerShell statements can prevent Codex from matching its saved approval.
+
 Run `.\Richy.cmd resume` on startup and use the current request to decide whether to continue. Codex supplies the same packet after this chat compacts or reopens. It contains the goal, completed work, next action, checkpoint evidence and current sourced facts. The packet is scoped to the repository and the current Codex thread, Claude session or OpenCode session. Richy gives each alternate launcher a fresh fallback ID if a client omits its native ID. Use a new launcher for each conversation in that case. In clients without the Codex hook, run `.\Richy.cmd resume` yourself after compaction. Linked checkouts share the pointer. A later correction or withdrawal takes precedence over older handoff prose. Recheck changeable facts before acting.
 
 An unbound chat starts fresh. On assignment, create a checkpoint with a stable `--task`, the user’s goal and the next action. Tag a new task when the assignment changes. If the user expressly asks to recover older work, use `.\Richy.cmd state tasks` and inspect matching handoffs before binding it. `.\Richy.cmd status` shows the workspace-wide chronology.

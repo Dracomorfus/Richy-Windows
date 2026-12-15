@@ -12,6 +12,9 @@ from native import local, ps, save
 PROJECT = "richy-windows-lab"
 LAB = local() / "lab"
 COMPOSE = LAB / "compose.json"
+MIN_GUEST_GIB = 4
+PLAN_RESERVE_MIB = 3072
+MIN_FREE_MIB = MIN_GUEST_GIB * 1024 + PLAN_RESERVE_MIB
 
 
 def hardware():
@@ -20,17 +23,21 @@ def hardware():
 
 def plan(host):
     cores, total = host["cpus"], host["total_mib"]
-    ram = min(total * 2 // 3, host["free_mib"] - 3072)
+    free = host["free_mib"]
+    ram = min(total * 2 // 3, free - PLAN_RESERVE_MIB)
     return {
         "detected_guest": host["virtual"],
         "ceiling_mib": total,
+        "free_mib": free,
+        "minimum_free_mib": MIN_FREE_MIB,
+        "shortfall_mib": max(0, MIN_FREE_MIB - free),
         "logical_processors": cores,
         "ram_gib": max(0, ram // 1024),
         "cores": max(0, cores - 2 if cores >= 6 else cores - 1),
         "eligible": host["virtual"] is False
         and host["identified"] is True
         and host["build"] >= 22000
-        and ram >= 4096
+        and ram >= MIN_GUEST_GIB * 1024
         and cores >= 3,
     }
 
@@ -71,9 +78,17 @@ def spec(cores, ram, disk):
 def configure(host, cores=None, ram=None, disk=80):
     sizing = plan(host)
     cores = cores if cores is not None else sizing["cores"]
-    ram = ram if ram is not None else sizing["ram_gib"]
-    if not (2 <= cores <= host["cpus"] and 4 <= ram <= sizing["ram_gib"] and 64 <= disk <= 2048):
-        raise ValueError("Insufficient memory or invalid CPU, RAM or disk size. Review vm plan.")
+    ram = ram if ram is not None else max(MIN_GUEST_GIB, sizing["ram_gib"])
+    if not (2 <= cores <= host["cpus"] and 64 <= disk <= 2048):
+        raise ValueError("Invalid CPU or disk size. Review vm plan.")
+    required = ram * 1024 + PLAN_RESERVE_MIB
+    if ram < MIN_GUEST_GIB or ram * 1024 > host["total_mib"] * 2 // 3 or required > host["total_mib"]:
+        raise ValueError(f"Choose at least {MIN_GUEST_GIB} GiB within the host RAM limit. Review vm plan.")
+    if required > sizing["free_mib"]:
+        raise ValueError(
+            f"A {ram} GiB guest needs {required} MiB free including the host reserve. "
+            f"Free another {required - sizing['free_mib']} MiB and rerun vm plan."
+        )
     if COMPOSE.exists():
         raise ValueError("Lab already configured. Existing storage left alone.")
     (LAB / "exchange").mkdir(parents=True, exist_ok=True)

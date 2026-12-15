@@ -101,6 +101,8 @@ def launch(driver):
 
 
 def visit(driver, action, url, select, click, expect, endpoint, preview):
+    from playwright.sync_api import TimeoutError
+
     browser = launch(driver)
     try:
         ctx = browser.new_context(accept_downloads=False, service_workers="block")
@@ -146,20 +148,23 @@ def visit(driver, action, url, select, click, expect, endpoint, preview):
             if signin():
                 return login(url, preview)
         if expect:
-            from playwright.sync_api import TimeoutError
-
             try:
                 page.get_by_text(expect, exact=False).first.wait_for(state="visible")
             except TimeoutError:
                 if signin():
                     return login(url, preview)
-                raise
+                raise ValueError("Timed out waiting for the text in --expect.") from None
         if action == "learn":
             page.wait_for_timeout(600)
         if signin():
             return login(url, preview)
         if action == "read":
-            text = page.locator(select or "body").inner_text()
+            try:
+                text = page.locator(select or "body").inner_text()
+            except TimeoutError:
+                if signin():
+                    return login(url, preview)
+                raise ValueError("Timed out reading the page element. Check --select or try --select body.") from None
             return {"text": text[:16000], "truncated": len(text) > 16000}
         if endpoint:
             observed = {entry for entry in observed if urlsplit(entry).path == endpoint}

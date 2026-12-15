@@ -134,7 +134,7 @@ Ask **“Show me the page you just made.”** Richy opens that page directly. A 
 .\Richy.cmd show timeline --steps Design Build Verify
 .\Richy.cmd show chart metrics.csv --interactive
 .\Richy.cmd show frame clip.mp4 --at 00:00:12
-.\Richy.cmd browser read https://example.org/ --select h1
+.\Richy.cmd browser read https://example.org/ --select body
 ```
 
 Background reads use a fresh headless Edge or Chrome session. A login prompt or HTTP 401/403 hands the original URL to the default browser for the user. The isolated session cannot inherit sign-in. Browser commands support a single exact-text `--click`, CSS selection and `--expect` for delayed content. Use only read-only controls on approved pages.

@@ -301,13 +301,21 @@ $win.Add_ContentRendered({
                 time.sleep(0.15)
             self.assertTrue(handle, "No visible menu for this launcher process")
 
-            def controls():
-                out = cli("computer", "controls", "--pid", str(pid), "--hwnd", str(handle))
-                return {c["id"] for c in out["controls"] if not c["offscreen"]}
+            def expect_controls(expected):
+                # A visible WPF window can precede the layout of the requested view.
+                deadline = time.monotonic() + 8
+                while True:
+                    out = cli("computer", "controls", "--pid", str(pid), "--hwnd", str(handle))
+                    visible = {c["id"] for c in out["controls"] if not c["offscreen"]}
+                    if expected <= visible:
+                        return
+                    if time.monotonic() >= deadline:
+                        self.fail(f"Missing visible tray controls: {sorted(expected - visible)}")
+                    time.sleep(0.15)
 
-            self.assertTrue({"NewChat", "DropChat", "Choose", "Workspace"} <= controls())
+            expect_controls({"NewChat", "DropChat", "Choose", "Workspace"})
             self.assertEqual(tray("models")["pid"], pid)
-            self.assertTrue({"Provider", "Model", "SaveModel"} <= controls())
+            expect_controls({"Provider", "Model", "SaveModel"})
         finally:
             self.assertFalse(tray("stop")["running"])
             time.sleep(0.6)

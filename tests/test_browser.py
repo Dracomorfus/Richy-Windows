@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from threading import Thread
 from unittest.mock import patch
-from test_workflow import Case
+from test_workflow import Case, ROOT
 import browser
 import mcp_server
 import show_me
@@ -48,6 +48,27 @@ class Browser(Case):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.url = "http://127.0.0.1:" + str(self.server.server_port)
+
+    def test_documented_read_without_heading(self):
+        # Exercise the public example's options on a heading-free local page.
+        prefix = r".\Richy.cmd browser read https://example.org/"
+        examples = set()
+        for doc in ("README.md", ".agents/skills/background-browser/SKILL.md"):
+            lines = (ROOT / doc).read_text(encoding="utf8").splitlines()
+            options = [s.strip()[len(prefix):].split() for s in lines if s.strip().startswith(prefix)]
+            self.assertEqual(len(options), 1, doc)
+            examples.add(tuple(options[0]))
+        for args in sorted(examples):
+            with self.subTest(options=args):
+                result = json.loads(self.cli("browser", "read", self.url, *args, "--preview"))
+                self.assertIn("waiting", result["text"])
+
+    def test_read_timeout_identifies_selector(self):
+        from playwright.sync_api import Locator, TimeoutError
+
+        with patch.object(Locator, "inner_text", side_effect=TimeoutError("fixture")):
+            with self.assertRaisesRegex(ValueError, "--select"):
+                browser.execute("read", self.url, select="h1", preview=True)
 
     def test_learn_replay_and_drift(self):
         result = json.loads(

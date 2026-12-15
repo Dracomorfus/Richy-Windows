@@ -284,6 +284,24 @@ class Views(Case):
 class Lab(Case):
     target = "tool/vm"
 
+    def test_memory_shortfall(self):
+        host = dict(virtual=False, identified=True, build=26000, cpus=8, total_mib=16384, free_mib=2696)
+        with patch("vm.hardware", return_value=host), patch.object(vm, "LAB", self.tmp / "lab"):
+            result = mcp_server.call("vm_plan", {})
+            self.assertEqual(result["free_mib"], 2696)
+            self.assertEqual(result["minimum_free_mib"], 7168)
+            self.assertEqual(result["shortfall_mib"], 4472)
+            self.assertFalse(result["eligible"])
+            with self.assertRaisesRegex(ValueError, "4472 MiB"):
+                vm.manage("setup", physical_host=True)
+            self.assertFalse(vm.LAB.exists())
+        self.assertFalse(vm.plan(dict(host, free_mib=7167))["eligible"])
+        ready = vm.plan(dict(host, free_mib=7168))
+        self.assertTrue(ready["eligible"])
+        self.assertEqual((ready["ram_gib"], ready["shortfall_mib"]), (4, 0))
+        with self.assertRaisesRegex(ValueError, "2048 MiB"):
+            vm.configure(dict(host, free_mib=7168), ram=6)
+
     def test_nested_guard(self):
         hw = dict(virtual=True, identified=True, build=26000, cpus=8, total_mib=16384, free_mib=12500)
         with patch("vm.hardware", return_value=hw), patch("vm.subprocess.run") as run:

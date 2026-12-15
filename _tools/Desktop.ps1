@@ -28,18 +28,44 @@ if ($r.action -eq 'windows') {
 $handle = [IntPtr]([long]$r.hwnd)
 if ($handle -eq [IntPtr]::Zero) {throw 'Choose a window from windows first.'}
 $window = $automation::FromHandle($handle)
-if ($window.Current.ProcessId -ne $r.pid -or $window.Current.NativeWindowHandle -ne $r.hwnd) {throw 'Window changed. Inspect it again.'}
-if ($r.action -eq 'focus') {
-    if ([RichyWindow]::IsIconic($handle)) { [void][RichyWindow]::ShowWindow($handle,9) }
-    [void][RichyWindow]::SetForegroundWindow($handle)
-    Start-Sleep -Milliseconds 160
+function Confirm-Window {
+    if ($window.Current.ProcessId -ne $r.pid -or $window.Current.NativeWindowHandle -ne $r.hwnd) {
+        throw 'Window changed. Inspect it again.'
+    }
 }
 function Confirm-Target {
-    if ([RichyWindow]::GetForegroundWindow() -ne $handle -or $window.Current.ProcessId -ne $r.pid) {
+    Confirm-Window
+    if ([RichyWindow]::GetForegroundWindow() -ne $handle) {
         throw 'Target is not the foreground window. Inspect windows and focus first.'
     }
 }
-if ($r.action -eq 'focus') { Confirm-Target; Respond @{focused=$true} }
+Confirm-Window
+if ($r.action -eq 'focus') {
+    $previous = [RichyWindow]::GetForegroundWindow()
+    if ([RichyWindow]::IsIconic($handle)) { [void][RichyWindow]::ShowWindow($handle,9) }
+    if ($previous -ne $handle) {
+        $tryAutomation = ![RichyWindow]::SetForegroundWindow($handle)
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.ElapsedMilliseconds -lt 1500) {
+            $front = [RichyWindow]::GetForegroundWindow()
+            if ($front -eq $handle) { break }
+            # Never compete with a different window that took focus during the request.
+            if ($front -ne [IntPtr]::Zero -and $front -ne $previous) { break }
+            if ($tryAutomation -and $timer.ElapsedMilliseconds -ge 200 -and $front -eq $previous) {
+                Confirm-Window
+                # Try the same UI Automation element once. Only the foreground check proves success.
+                try { $window.SetFocus() } catch [System.InvalidOperationException] { break }
+                $tryAutomation = $false
+            }
+            Start-Sleep -Milliseconds 40
+        }
+    }
+    # A short-lived activation can disappear while the window is still opening.
+    Confirm-Target
+    Start-Sleep -Milliseconds 120
+    Confirm-Target
+    Respond @{focused=$true}
+}
 if ($r.action -eq 'screenshot') {
     Confirm-Target
     $b = $window.Current.BoundingRectangle
