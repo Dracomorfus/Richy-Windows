@@ -184,6 +184,20 @@ class Desktop(unittest.TestCase):
         event = "$win.Add_ContentRendered({ Inspect-PC })"
         self.assertIn(event, source)
         fixture = r"""
+# Simulate only the external probes. Exercise the real refresh and tab handlers.
+function New-ManagerJob($kind, $line) {
+    if ($line -notin 'Richy.cmd manage --status github','Richy.cmd manage --status langfuse','Richy.cmd manage --status vm') {
+        throw 'Unexpected external request'
+    }
+    $value = switch ($kind) {
+        'github' { '{"label":"Connected","detail":"Verified fixture","tone":"good"}' }
+        'langfuse' { '{"label":"Off","detail":"Tracing disabled","tone":"neutral"}' }
+        'vm' { '{"label":"Paused","detail":"Paused fixture","tone":"neutral"}' }
+    }
+    $process = [pscustomobject]@{HasExited=($kind -ne 'vm');ExitCode=0}
+    $process | Add-Member ScriptMethod Dispose {}
+    return @{kind=$kind;process=$process;output=@{Result=$value}}
+}
 $win.Add_ContentRendered({
     try {
         $script:prefs = @{ready=$false;provider='codex';model='';folder=$env:RICHY_HOME;github='';name='Richy';initial='R';ask_name=$true}
@@ -205,6 +219,34 @@ $win.Add_ContentRendered({
         if (!$ui.Dashboard.IsVisible -or $ui.Selected.Text -notlike '*sonnet*') { throw 'Dashboard missing' }
         $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)
         if ($win.Title -ne 'Nova for Windows' -or $ui.Launch.Content -ne 'Start Nova') { throw 'Incorrect label' }
+        if ($ui.Settings.Items.Count -ne 3 -or !$ui.Launch.IsVisible) { throw 'Missing workspace tab' }
+        $ui.Refresh.RaiseEvent($click)
+        if ($ui.Refresh.IsEnabled -or !$ui.Body.IsEnabled) { throw 'Refresh should only disable itself' }
+        Update-Checks
+        if ($ui.Refresh.IsEnabled -or $ui.GitHubStatus.Text -ne 'Connected' -or
+            $ui.VmStatus.Text -notlike 'Checking*') { throw 'Slow VM blocked independent checks' }
+        $checks.vm.process.HasExited = $true
+        Update-Checks
+        if (!$ui.Refresh.IsEnabled -or $ui.GitHubStatus.Text -ne 'Connected' -or
+            $ui.LangfuseStatus.Text -ne 'Off' -or $ui.VmStatus.Text -ne 'Paused') { throw 'Incorrect indicators' }
+        $win.Width = $win.MinWidth
+        $ui.VmCard.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $win.UpdateLayout()
+        if (!$ui.Account.IsVisible -or !$ui.SignIn.IsVisible -or $ui.VmDetail.Text -ne 'Paused fixture') { throw 'Missing details' }
+        if ($ui.Account.Foreground -ne $win.Resources['Ink']) { throw 'Tab focus changed content contrast' }
+        $ui.Refresh.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $checks.vm.output.Result = 'invalid'
+        $checks.vm.process.HasExited = $true
+        Update-Checks
+        if ($ui.VmStatus.Text -ne 'Unverified' -or $ui.GitHubStatus.Text -ne 'Connected') { throw 'Stale result' }
+        $ui.Settings.SelectedIndex = 2
+        $win.UpdateLayout()
+        if (!$ui.Tray.IsVisible -or !$ui.Remove.IsVisible -or !$ui.Startup.IsVisible) { throw 'Missing tray options' }
+        foreach ($key in 'GitHub','Langfuse','Vm') {
+            if (!$ui[$key+'Card'].IsVisible -or $ui[$key+'Status'].ActualWidth -le 0) { throw 'Hidden status' }
+        }
+        $ui.Settings.SelectedIndex = 0
+        $win.UpdateLayout()
         $ui.Rename.RaiseEvent($click)
         $ui.ResetName.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
         if ($ui.Monogram.Text -ne 'R') { throw 'Default not restored' }

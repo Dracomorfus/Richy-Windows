@@ -96,7 +96,7 @@ def configure(host, cores=None, ram=None, disk=80):
     return {"configured": True, "ram_gib": ram, "cores": cores, "disk_gib": disk, "running": False}
 
 
-def manage(action, **options):
+def manage(action, *, status_timeout=180, **options):
     host = hardware()
     if action == "plan":
         return plan(host)
@@ -125,7 +125,7 @@ def manage(action, **options):
             env=env,
             capture_output=True,
             text=True,
-            timeout=1800 if "up" in args else 180,
+            timeout=status_timeout if action == "status" else (1800 if "up" in args else 180),
         )
         if result.returncode:
             raise RuntimeError("Docker command failed. Check Desktop, KVM, available disk and lab logs.")

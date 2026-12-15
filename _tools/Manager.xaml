@@ -16,6 +16,7 @@
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
    <Setter Property="Padding" Value="16,8"/>
    <Setter Property="MinHeight" Value="38"/>
    <Setter Property="Template">
@@ -23,7 +24,7 @@
      <ControlTemplate TargetType="Button">
       <Border x:Name="Surface" CornerRadius="7" BorderThickness="1" Padding="{TemplateBinding Padding}"
        Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Surface" Property="Opacity" Value="0.85"/></Trigger>
@@ -39,6 +40,42 @@
    <Setter Property="Background" Value="{DynamicResource Accent}"/>
    <Setter Property="Foreground" Value="{DynamicResource Paper}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+  </Style>
+  <Style TargetType="Button" x:Key="Indicator" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Padding" Value="12,11"/>
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Reading">
+   <Setter Property="FontSize" Value="16"/>
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+  </Style>
+  <Style TargetType="TabItem">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="TabItem">
+      <Border x:Name="Tab" Background="Transparent" Padding="14,9" BorderThickness="0,0,0,3" CornerRadius="5,5,0,0">
+       <ContentPresenter x:Name="Caption" ContentSource="Header" TextElement.FontWeight="SemiBold"
+        TextElement.Foreground="{DynamicResource Muted}" RecognizesAccessKey="True"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="Caption" Property="TextElement.Foreground" Value="{DynamicResource Accent}"/>
+        <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+       </Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Soft}"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter TargetName="Caption" Property="TextElement.Foreground" Value="{DynamicResource Paper}"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
   <Style TargetType="TextBlock" x:Key="Hint">
    <Setter Property="TextWrapping" Value="Wrap"/>
@@ -62,6 +99,8 @@
    <Border Width="52" Height="52" CornerRadius="14" Background="{DynamicResource Accent}" Margin="0,0,16,0">
     <TextBlock Name="Monogram" Foreground="{DynamicResource Paper}" FontSize="31" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">R</TextBlock>
    </Border>
+   <Button Name="Refresh" DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="Collapsed"
+    Margin="12,0,0,0" ToolTip="Check the saved GitHub account, optional tracing and local VM">Refresh status</Button>
    <StackPanel VerticalAlignment="Center">
     <TextBlock Name="Heading" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">Set up Richy</TextBlock>
     <TextBlock Name="Intro" Style="{StaticResource Hint}">Checking this computer…</TextBlock>
@@ -122,31 +161,95 @@
      </StackPanel>
     </StackPanel>
     <StackPanel Name="Dashboard" Visibility="Collapsed">
-     <Border Background="{DynamicResource Soft}" CornerRadius="10" Padding="18">
-      <StackPanel>
-       <TextBlock Name="Selected" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
-       <TextBlock Name="Account" Margin="0,4,0,12"/>
-       <TextBlock Name="Location" TextWrapping="Wrap" Style="{StaticResource Hint}"/>
-      </StackPanel>
-     </Border>
-     <WrapPanel Margin="0,16,0,12">
-      <Button Name="Launch" Style="{StaticResource Primary}" Margin="0,0,8,8">Start Richy</Button>
-      <Button Name="Login" Margin="0,0,8,8">Sign in to client</Button>
-      <Button Name="Edit" Margin="0,0,8,8">Edit setup</Button>
-      <Button Name="Rename" Margin="0,0,8,8">Change name</Button>
-      <Button Name="Verify" Margin="0,0,0,8">Check setup</Button>
-     </WrapPanel>
-     <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
-      <StackPanel>
-       <TextBlock FontWeight="SemiBold">Tray and keyboard shortcuts</TextBlock>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,12">Open the menu with Ctrl+Alt+Space or start a chat with Ctrl+Alt+Shift+R using the default keys. Requires Windows Terminal.</TextBlock>
-       <WrapPanel>
-        <Button Name="Tray" Margin="0,0,8,8">Start tray</Button>
-        <Button Name="Startup" Margin="0,0,8,8">Add to Start and run at sign-in</Button>
-        <Button Name="Remove" Margin="0,0,0,8">Remove tray</Button>
-       </WrapPanel>
-      </StackPanel>
-     </Border>
+     <UniformGrid Columns="3" Margin="-5,0,-5,16">
+      <Button Name="GitHubCard" Style="{StaticResource Indicator}" Margin="5,0">
+       <StackPanel>
+        <TextBlock Style="{StaticResource Label}">GitHub</TextBlock>
+        <DockPanel>
+         <Ellipse Fill="{Binding Foreground,ElementName=GitHubStatus}" Width="9" Height="9" Margin="0,0,8,0"/>
+         <TextBlock Name="GitHubStatus" Style="{StaticResource Reading}">Checking…</TextBlock>
+        </DockPanel>
+       </StackPanel>
+      </Button>
+      <Button Name="LangfuseCard" Style="{StaticResource Indicator}" Margin="5,0">
+       <StackPanel>
+        <TextBlock Style="{StaticResource Label}">Langfuse</TextBlock>
+        <DockPanel>
+         <Ellipse Fill="{Binding Foreground,ElementName=LangfuseStatus}" Width="9" Height="9" Margin="0,0,8,0"/>
+         <TextBlock Name="LangfuseStatus" Style="{StaticResource Reading}">Checking…</TextBlock>
+        </DockPanel>
+       </StackPanel>
+      </Button>
+      <Button Name="VmCard" Style="{StaticResource Indicator}" Margin="5,0">
+       <StackPanel>
+        <TextBlock Style="{StaticResource Label}">Windows VM</TextBlock>
+        <DockPanel>
+         <Ellipse Fill="{Binding Foreground,ElementName=VmStatus}" Width="9" Height="9" Margin="0,0,8,0"/>
+         <TextBlock Name="VmStatus" Style="{StaticResource Reading}">Checking…</TextBlock>
+        </DockPanel>
+       </StackPanel>
+      </Button>
+     </UniformGrid>
+     <TabControl Name="Settings" AutomationProperties.Name="Settings" Background="{DynamicResource Paper}"
+      BorderThickness="0" Foreground="{DynamicResource Ink}" Padding="0,18,0,0">
+      <TabItem Header="Workspace">
+       <StackPanel>
+        <Border Background="{DynamicResource Soft}" CornerRadius="10" Padding="18,14">
+         <StackPanel>
+          <TextBlock Style="{StaticResource Hint}">AI client and model</TextBlock>
+          <TextBlock Name="Selected" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,2">Private data folder</TextBlock>
+          <TextBlock Name="Location" TextWrapping="Wrap"/>
+         </StackPanel>
+        </Border>
+        <WrapPanel Margin="0,16,0,0">
+         <Button Name="Launch" Style="{StaticResource Primary}" Margin="0,0,8,8">Start Richy</Button>
+         <Button Name="Login" Margin="0,0,0,8">Sign in to client</Button>
+        </WrapPanel>
+        <WrapPanel>
+         <Button Name="Edit" Margin="0,0,8,8">Edit setup</Button>
+         <Button Name="Rename" Margin="0,0,8,8">Change name</Button>
+         <Button Name="Verify" Margin="0,0,0,8" ToolTip="Verify GitHub and the private data folder">Check setup</Button>
+        </WrapPanel>
+       </StackPanel>
+      </TabItem>
+      <TabItem Name="Connections" Header="Connections">
+       <StackPanel>
+        <DockPanel>
+         <Button Name="SignIn" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">Sign in to GitHub</Button>
+         <StackPanel>
+          <TextBlock Name="Account" TextWrapping="Wrap" Style="{StaticResource Label}"/>
+          <TextBlock Name="GitHubDetail" Style="{StaticResource Hint}"/>
+         </StackPanel>
+        </DockPanel>
+        <Border Margin="0,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="0,16">
+         <StackPanel>
+          <TextBlock Style="{StaticResource Label}">Langfuse</TextBlock>
+          <TextBlock Name="LangfuseDetail" Style="{StaticResource Hint}"/>
+         </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Label}">Windows VM</TextBlock>
+        <TextBlock Name="VmDetail" Style="{StaticResource Hint}"/>
+       </StackPanel>
+      </TabItem>
+      <TabItem Header="Tray &amp; shortcuts">
+       <StackPanel>
+        <Border Background="{DynamicResource Soft}" CornerRadius="10" Padding="18,14">
+         <StackPanel>
+          <TextBlock Style="{StaticResource Label}">Default keyboard shortcuts</TextBlock>
+          <DockPanel Margin="0,4"><TextBlock Width="165" FontWeight="SemiBold">Ctrl+Alt+Space</TextBlock><TextBlock>Open the tray menu</TextBlock></DockPanel>
+          <DockPanel><TextBlock Width="165" FontWeight="SemiBold">Ctrl+Alt+Shift+R</TextBlock><TextBlock>Start a new chat</TextBlock></DockPanel>
+         </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,12">Shortcuts work while the tray is running and require Windows Terminal.</TextBlock>
+        <WrapPanel>
+         <Button Name="Tray" Margin="0,0,8,8">Start tray</Button>
+         <Button Name="Startup" Margin="0,0,8,8">Add to Start and run at sign-in</Button>
+         <Button Name="Remove" Margin="0,0,0,8">Remove tray</Button>
+        </WrapPanel>
+       </StackPanel>
+      </TabItem>
+     </TabControl>
     </StackPanel>
    </StackPanel>
   </ScrollViewer>

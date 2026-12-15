@@ -14,7 +14,13 @@ Use Windows 11 x64, a GitHub account and a dedicated data folder. **[Download th
 4. Choose a client. Leave the model blank for its default or enter an exact model ID. Grok requires an `xai/grok-...` ID. Leave **Install missing tools** checked for a new machine. **Save and verify** checks GitHub and the data folder. The installer creates a private Python environment under `%LOCALAPPDATA%\RichyWindows\runtime` and installs the client locally if missing.
 5. Choose **Sign in to client** if needed, then **Start Richy** to chat in the CLI. **Add to Start and run at sign-in** enables the optional tray and shortcuts. Backups, sync, updates, telemetry and virtualization stay opt-in. Use Edge or Chrome for browser checks.
 
-Reopen **Manage Richy** from the tray’s right-click menu, double-click `Setup.cmd` in your checkout or run `.\Richy.cmd manage`. Use **Edit setup** to change the saved client or data folder and **Check setup** to recheck GitHub and the folder. A model sign-in is separate. **Remove tray** stops the tray and removes this copy’s Start and sign-in links. Existing chats and files remain available.
+### Manage this PC
+
+Open Manager from the tray’s right-click menu, double-click `Setup.cmd` in your checkout or run `.\Richy.cmd manage`. GitHub, Langfuse and Windows VM stay visible above the tabs. Manager checks them when it opens. Choose **Refresh status** to check again or select a card for details.
+
+- **Workspace** lets you start a chat, sign in to your AI client, change the assistant’s name or edit the saved client and data folder. **Check setup** verifies GitHub and the folder.
+- **Connections** shows the saved GitHub account and explains each result. Manager checks the active GitHub CLI account and tests Langfuse authentication only when tracing is enabled. It sends no traces. VM status describes the local lab container. Checking it leaves the VM and Docker engine as they are.
+- **Tray & shortcuts** shows the default keys and lets you start the tray or run it at sign-in. **Remove tray** removes this copy’s shortcuts and stops the tray. Existing chats and files remain available.
 
 ### Choose a name
 

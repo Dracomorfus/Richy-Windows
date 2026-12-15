@@ -53,6 +53,19 @@ def github():
     return github_user.stdout.strip()
 
 
+def check_langfuse(timeout=60):
+    """Check authentication in isolation without sending a trace."""
+    probe = subprocess.run(
+        [sys.executable, str(ROOT / "tests/evals/publish.py"), "--check"],
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+    )
+    receipt = json.loads(probe.stdout) if not probe.returncode else None
+    if not isinstance(receipt, dict) or receipt.get("verified") is not True:
+        raise ValueError("Verify the optional Langfuse SDK and environment variables.")
+
+
 def location(raw):
     if not raw or not Path(raw).expanduser().is_absolute():
         raise ValueError("Use an absolute path.")
@@ -231,14 +244,7 @@ def main():
                     raise ValueError("Linear user not confirmed.")
             verified["linear"] = True
         if settings["langfuse"]:
-            probe = subprocess.run(
-                [sys.executable, str(ROOT / "tests/evals/publish.py"), "--check"],
-                text=True,
-                capture_output=True,
-                timeout=60,
-            )
-            if probe.returncode or not json.loads(probe.stdout).get("verified"):
-                raise ValueError("Verify the optional Langfuse SDK and environment variables.")
+            check_langfuse()
             verified["langfuse"] = True
     print(
         json.dumps(

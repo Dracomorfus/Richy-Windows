@@ -1,6 +1,7 @@
 """Manager contract tests require no installer, credentials, desktop or model calls."""
 
 import json
+import os
 import subprocess
 import sys
 from unittest.mock import call, patch
@@ -13,6 +14,7 @@ import launcher
 import manager
 import native
 import setup
+import vm
 
 
 class Manager(Case):
@@ -158,6 +160,70 @@ class Manager(Case):
                 manager.apply(self.request)
             run.assert_not_called()
         self.assertEqual(native.config()["github"], "original")
+
+    def test_github_status_requires_the_saved_account(self):
+        with patch.object(setup, "github", return_value="fixture") as login:
+            self.assertEqual(manager.service_status("github")["label"], "Not linked")
+            native.save(native.local() / "machine.json", dict(github="fixture"))
+            manager.state()
+            login.assert_not_called()
+            self.assertEqual(manager.service_status("github")["label"], "Connected")
+            login.return_value = "another-user"
+            mismatch = manager.service_status("github")
+            self.assertEqual(mismatch["label"], "Mismatch")
+            self.assertNotIn("another-user", json.dumps(mismatch))
+            login.side_effect = subprocess.TimeoutExpired("sensitive-command", 1)
+            failure = manager.service_status("github")
+            self.assertEqual(failure["tone"], "warning")
+            self.assertNotIn("sensitive-command", json.dumps(failure))
+
+    def test_langfuse_status_respects_opt_in_and_requires_evidence(self):
+        keys = dict(
+            LANGFUSE_PUBLIC_KEY="example",
+            LANGFUSE_SECRET_KEY="private-value",
+            LANGFUSE_BASE_URL="https://example.invalid",
+        )
+        with (
+            patch.object(connections, "read", return_value={"langfuse": False}) as settings,
+            patch.dict(os.environ, keys),
+            patch.object(subprocess, "run") as run,
+        ):
+            self.assertEqual(manager.service_status("langfuse")["label"], "Off")
+            settings.return_value = {"langfuse": True}
+            with patch.dict(os.environ, LANGFUSE_SECRET_KEY=""):
+                self.assertEqual(manager.service_status("langfuse")["label"], "Needs setup")
+            run.assert_not_called()
+            run.return_value = subprocess.CompletedProcess([], 0, '{"verified": true}')
+            self.assertEqual(manager.service_status("langfuse")["label"], "Connected")
+            self.assertEqual(run.call_args.args[0][-1], "--check")
+            for output in ('{}', '{"verified": "false"}', 'private-value', '{"verified": false}'):
+                run.return_value.stdout = output
+                result = manager.service_status("langfuse")
+                self.assertEqual(result["tone"], "warning")
+                self.assertNotIn("private-value", json.dumps(result))
+
+    def test_vm_status_only_inspects_configured_lab(self):
+        compose = self.tmp / "compose.json"
+        with patch.object(vm, "COMPOSE", compose), patch.object(vm, "manage") as check:
+            self.assertEqual(manager.service_status("vm")["label"], "Not set up")
+            check.assert_not_called()
+            compose.touch()
+            states = {
+                "running": "Running", "paused": "Paused", "exited": "Stopped",
+                "absent": "Not started", "restarting": "Restarting", "unknown": "Unverified",
+            }
+            for state, label in states.items():
+                check.return_value = {"state": state}
+                self.assertEqual(manager.service_status("vm")["label"], label)
+            check.side_effect = RuntimeError("private Docker details")
+            failure = manager.service_status("vm")
+            self.assertEqual(failure["tone"], "warning")
+            self.assertNotIn("private Docker details", json.dumps(failure))
+            self.assertEqual(check.call_args_list, [call("status", status_timeout=10)] * (len(states) + 1))
+
+    def test_unconfigured_status_cli(self):
+        for service in ("github", "vm"):
+            self.assertEqual(json.loads(self.cli("manage", "--status", service))["tone"], "neutral")
 
     def test_launcher_and_form(self):
         markup = ElementTree.parse(ROOT / "_tools/Manager.xaml")

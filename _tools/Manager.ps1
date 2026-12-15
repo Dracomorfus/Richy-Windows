@@ -20,6 +20,10 @@ $clients = [ordered]@{codex='Codex';claude='Claude Code';opencode='OpenCode';gro
 foreach ($value in $clients.Values) { [void]$ui.Provider.Items.Add($value) }
 $script:prefs = $null
 $script:task = $null
+$services = [ordered]@{github='GitHub';langfuse='Langfuse';vm='Windows VM'}
+$checks = @{}
+$script:checkAgain = $false
+$script:summary = 'Checking services...'
 $destination = Join-Path $env:LOCALAPPDATA 'Programs\Richy-Windows'
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [TimeSpan]::FromMilliseconds(180)
@@ -30,11 +34,12 @@ function Feedback([string]$message, [bool]$failed=$false) {
     $ui.Status.Text = $message
 }
 function Page($name, $title, $intro) {
-    $height = switch ($name) { 'Form' { 718 } 'Dashboard' { 614 } default { 400 } }
+    $height = switch ($name) { 'Form' { 718 } 'Dashboard' { 636 } default { 400 } }
     $win.Height = [Math]::Min($height, [Windows.SystemParameters]::WorkArea.Height)
     foreach ($part in 'Welcome','Form','Dashboard') {
         $ui[$part].Visibility = if ($name -eq $part) { 'Visible' } else { 'Collapsed' }
     }
+    $ui.Refresh.Visibility = $ui.Dashboard.Visibility
     $ui.Naming.Visibility = if ($name -in 'Form','Naming') { 'Visible' } else { 'Collapsed' }
     $ui.NameActions.Visibility = if ($name -eq 'Naming') { 'Visible' } else { 'Collapsed' }
     $ui.ResetName.Visibility = if ($name -eq 'Naming' -and $prefs.ask_name) { 'Collapsed' } else { 'Visible' }
@@ -85,49 +90,96 @@ function Show-Profile {
     $ui.NameQuestion.Text = if ($label -ceq 'Richy') { "Would you like to change Richy's name?" } else { 'Assistant name' }
     if (!$prefs.ready) { Edit-Setup; return }
     if ($prefs.ask_name) { Edit-Name; return }
-    Page Dashboard "Manage $label" 'Workspace settings and launch options for this PC.'
+    Page Dashboard "Manage $label" $script:summary
     $model = if ($prefs.model) { $prefs.model } else { 'Client default' }
     $ui.Selected.Text = $clients[$prefs.provider] + '   /   ' + $model
-    $ui.Account.Text = 'GitHub   @' + $prefs.github
+    $ui.Account.Text = 'GitHub   /   Saved account @' + $prefs.github
     $ui.Location.Text = $prefs.folder
-    Feedback 'Check setup to verify GitHub and your data folder. Client sign-in is separate.'
+    Feedback 'Select a status for details. Check setup verifies GitHub and your data folder.'
 }
 function Request {
     return @{name=$ui.DisplayName.Text;folder=$ui.Folder.Text;provider=@($clients.Keys)[$ui.Provider.SelectedIndex];model=$ui.Model.Text;install=[bool]$ui.Install.IsChecked}
 }
 
 # Fixed command lines only. Folder and model values travel as UTF-8 JSON on stdin.
+function New-ManagerJob($kind, $line, [bool]$interactive=$false, $payload=$null) {
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.WorkingDirectory = $script:root
+    $info.FileName = $env:ComSpec
+    $info.Arguments = '/d /c ' + $line
+    $info.UseShellExecute = $interactive
+    if (!$interactive) {
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $info.RedirectStandardInput = $true
+    }
+    $proc = [Diagnostics.Process]::Start($info)
+    $job = @{kind=$kind;process=$proc}
+    if (!$interactive) {
+        $job.output = $proc.StandardOutput.ReadToEndAsync()
+        $job.errors = $proc.StandardError.ReadToEndAsync()
+        if ($payload) {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(($payload | ConvertTo-Json -Compress))
+            $proc.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
+        }
+        $proc.StandardInput.Close()
+    }
+    return $job
+}
 function Run-Task($kind, $line, $message, [bool]$interactive=$false, $payload=$null) {
     if ($script:task) { return }
     try {
-        $info = [Diagnostics.ProcessStartInfo]::new()
-        $info.WorkingDirectory = $script:root
-        $info.FileName = $env:ComSpec
-        $info.Arguments = '/d /c ' + $line
-        $info.UseShellExecute = $interactive
-        if (!$interactive) {
-            $info.CreateNoWindow = $true
-            $info.RedirectStandardOutput = $true
-            $info.RedirectStandardError = $true
-            $info.RedirectStandardInput = $true
-        }
-        $proc = [Diagnostics.Process]::Start($info)
-        $job = @{kind=$kind;process=$proc}
-        if (!$interactive) {
-            $job.output = $proc.StandardOutput.ReadToEndAsync()
-            $job.errors = $proc.StandardError.ReadToEndAsync()
-            if ($payload) {
-                $bytes = [Text.Encoding]::UTF8.GetBytes(($payload | ConvertTo-Json -Compress))
-                $proc.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
-            }
-            $proc.StandardInput.Close()
-        }
-        $script:task = $job
+        $script:task = New-ManagerJob $kind $line $interactive $payload
         $ui.Body.IsEnabled = $false
+        $ui.Refresh.IsEnabled = $false
         $ui.Progress.Visibility = 'Visible'
         Feedback $message
         $timer.Start()
     } catch { Feedback $_.Exception.Message $true }
+}
+
+# Read-only checks may finish in any order. They never lock the form or prevent closing.
+function Set-Indicator($key, $text='Unverified', $detail='Refresh status to try again.', $tone='warning') {
+    $brush = switch ($tone) { 'good' { 'Accent' } 'warning' { 'Warning' } default { 'Muted' } }
+    $ui[$key+'Status'].Text = $text
+    $ui[$key+'Status'].Foreground = $win.Resources[$brush]
+    $ui[$key+'Detail'].Text = $detail
+    $card = $ui[$key+'Card']
+    $card.ToolTip = $detail
+    [Windows.Automation.AutomationProperties]::SetName($card, "$($services[$key]) $text. Show connections")
+}
+function Refresh-Status {
+    if ($checks.Count) { $script:checkAgain = $true; return }
+    $ui.Refresh.IsEnabled = $false
+    $script:summary = 'Checking services...'
+    if ($ui.Dashboard.IsVisible) { $ui.Intro.Text = $script:summary }
+    foreach ($key in $services.Keys) {
+        Set-Indicator $key 'Checking...' 'Waiting for a result.' 'neutral'
+        try { $checks[$key] = New-ManagerJob $key "Richy.cmd manage --status $key" }
+        catch { Set-Indicator $key }
+    }
+    if ($checks.Count) { $timer.Start() } else { Update-Checks }
+}
+function Update-Checks {
+    foreach ($key in @($checks.Keys)) {
+        $job = $checks[$key]
+        if (!$job.process.HasExited) { continue }
+        try {
+            $result = $job.output.Result | ConvertFrom-Json
+            if ($job.process.ExitCode -ne 0 -or !$result.label -or !$result.detail) { throw 'Missing result' }
+            Set-Indicator $key $result.label $result.detail $result.tone
+        } catch { Set-Indicator $key } finally {
+            $job.process.Dispose()
+            $checks.Remove($key)
+        }
+    }
+    if (!$checks.Count) {
+        if ($script:checkAgain) { $script:checkAgain = $false; Refresh-Status; return }
+        $script:summary = 'Last checked at ' + (Get-Date -Format T)
+        if ($ui.Dashboard.IsVisible) { $ui.Intro.Text = $script:summary }
+        $ui.Refresh.IsEnabled = !$script:task
+    }
 }
 function Inspect-PC {
     Page Welcome 'Set up Richy' 'Check the tools on this PC before choosing a workspace.'
@@ -158,6 +210,7 @@ function Finish-Task($job) {
         if ($proc.ExitCode -ne 0 -or !$data.folder) { throw 'Could not confirm settings. Run Richy.cmd setup --check.' }
         $script:prefs = $data
         Show-Profile
+        if ($ui.Dashboard.IsVisible) { Refresh-Status }
         if ($data.message) { Feedback $data.message }
         return
     }
@@ -178,7 +231,10 @@ function Finish-Task($job) {
             Start-Process -FilePath $env:ComSpec -WorkingDirectory $destination -ArgumentList '/d /c Setup.cmd'
             $win.Close()
         }
-        'github' { Feedback 'GitHub sign-in finished. Save to verify the account.' }
+        'github' {
+            if ($ui.Dashboard.IsVisible) { Feedback 'GitHub sign-in finished.' }
+            else { Feedback 'GitHub sign-in finished. Save to verify the account.' }
+        }
         'login' { Feedback "Client sign-in finished. Start $label when ready." }
         'tray' { Feedback "Tray started. Look for the $($prefs.initial) icon in the notification area." }
         'startup' { Feedback "Added $label to Start and enabled the tray at sign-in." }
@@ -186,13 +242,20 @@ function Finish-Task($job) {
     }
 }
 $timer.Add_Tick({
+    if ($checks.Count) { Update-Checks }
     $job = $script:task
-    if (!$job -or !$job.process.HasExited) { return }
-    $timer.Stop()
-    $script:task = $null
-    $ui.Body.IsEnabled = $true
-    $ui.Progress.Visibility = 'Hidden'
-    try { Finish-Task $job } catch { Feedback $_.Exception.Message $true } finally { $job.process.Dispose() }
+    if ($job -and $job.process.HasExited) {
+        $script:task = $null
+        $ui.Body.IsEnabled = $true
+        $ui.Refresh.IsEnabled = !$checks.Count
+        $ui.Progress.Visibility = 'Hidden'
+        try { Finish-Task $job } catch {
+            Feedback $_.Exception.Message $true
+            if ($job.kind -eq 'verify') { Refresh-Status }
+        } finally { $job.process.Dispose() }
+        if ($job.kind -eq 'github' -and $prefs.ready) { Refresh-Status }
+    }
+    if (!$script:task -and !$checks.Count) { $timer.Stop() }
 })
 $ui.Prepare.Add_Click({
     if ($ui.Prepare.Content -eq 'Download and continue') {
@@ -223,7 +286,13 @@ $ui.Browse.Add_Click({
     try { if ($dialog.ShowDialog() -eq 'OK') { $ui.Folder.Text = $dialog.SelectedPath } }
     finally { $dialog.Dispose() }
 })
-$ui.GitHub.Add_Click({ Run-Task github 'gh.exe auth login --hostname github.com --web' 'Complete sign-in with GitHub in the other window.' $true })
+$githubLogin = { Run-Task github 'gh.exe auth login --hostname github.com --web' 'Complete sign-in with GitHub in the other window.' $true }
+$ui.GitHub.Add_Click($githubLogin)
+$ui.SignIn.Add_Click($githubLogin)
+$ui.Refresh.Add_Click({ Refresh-Status })
+foreach ($key in $services.Keys) {
+    $ui[$key+'Card'].Add_Click({ $ui.Connections.IsSelected = $true; [void]$ui.Connections.Focus() })
+}
 $ui.Save.Add_Click({
     if ($ui.Install.IsChecked -and (!(Get-Command npm.cmd -ErrorAction SilentlyContinue) -or !(Get-Command ffmpeg.exe -ErrorAction SilentlyContinue))) {
         Run-Task deps 'Setup.cmd --tools' 'Review missing tools in the WinGet window.' $true

@@ -9,6 +9,7 @@ import sys
 
 import connections
 import setup
+import vm
 from native import ROOT, config, display_name, identity
 
 
@@ -34,6 +35,62 @@ def state():
         provider=settings.get("provider", "codex"),
         model=settings.get("model", ""),
     )
+
+
+def indicator(label, detail, tone="neutral"):
+    return dict(label=label, detail=detail, tone=tone)
+
+
+def github_status():
+    account = config().get("github")
+    if not account:
+        return indicator("Not linked", "Sign in to GitHub and save your setup.")
+    if setup.github() != account:
+        return indicator("Mismatch", "GitHub CLI is using another account. Run gh auth switch.", "warning")
+    return indicator("Connected", "GitHub CLI verified the saved account.", "good")
+
+
+def langfuse_status():
+    if not connections.read(ROOT)["langfuse"]:
+        return indicator("Off", "Regression tracing is off for this checkout.")
+    required = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
+    if not all(os.environ.get(key, "").strip() for key in required):
+        return indicator("Needs setup", "Set the Langfuse public key, secret key and HTTPS base URL.", "warning")
+    setup.check_langfuse(timeout=20)
+    return indicator("Connected", "Authentication verified. This check sends no traces.", "good")
+
+
+def vm_status():
+    if not vm.COMPOSE.is_file():
+        return indicator("Not set up", "The optional Windows lab is not configured on this PC.")
+    state = vm.manage("status", status_timeout=10)["state"]
+    if state == "running":
+        return indicator("Running", "The lab container is running. Open the console to check the desktop.", "good")
+    if state == "paused":
+        return indicator("Paused", "The lab container is paused.")
+    if state == "exited":
+        return indicator("Stopped", "The lab container has stopped.")
+    if state in ("absent", "created"):
+        return indicator("Not started", "The lab is configured. No container is running.")
+    if state == "restarting":
+        return indicator("Restarting", "The lab container is restarting. Refresh again shortly.", "warning")
+    return indicator("Unverified", "Check the lab container in Docker Desktop.", "warning")
+
+
+CHECKS = {
+    "github": (github_status, "Check your connection and GitHub CLI sign-in."),
+    "langfuse": (langfuse_status, "Check the Langfuse SDK, credentials and HTTPS base URL."),
+    "vm": (vm_status, "Check Docker Desktop and the local engine on the physical host."),
+}
+
+
+def service_status(service):
+    check, hint = CHECKS[service]
+    try:
+        return check()
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError):
+        # Never copy provider errors, account names or process output into the dashboard.
+        return indicator("Unverified", hint, "warning")
 
 
 def selection(request):
@@ -103,7 +160,10 @@ def main():
     group = parser.add_mutually_exclusive_group()
     for action in ("state", "apply", "verify", "rename"):
         group.add_argument("--" + action, action="store_true", help=argparse.SUPPRESS)
+    group.add_argument("--status", choices=CHECKS, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.status:
+        return service_status(args.status)
     if args.state:
         return state()
     if args.verify:
