@@ -105,6 +105,10 @@ def main():
         "_tools/**/*.xaml",
         "tests/**/*.py",
         ".agents/skills/*/SKILL.md",
+        ".agents/skills/web-designer/scripts/*.*",
+        ".agents/skills/web-designer/references/*.md",
+        ".agents/skills/web-designer/agents/*.yaml",
+        ".agents/skills/web-designer/package*.json",
         ".codex/hooks.json",
         "_tools/show/view.html",
     ):

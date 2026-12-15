@@ -58,6 +58,10 @@ Use `.\Richy.cmd locate "brief.txt"` to find a file or `.\Richy.cmd locate "show
 
 If there are no matches, Richy checks `.agents\skills\NAME\SKILL.md`. If both searches miss, it asks for a location. Lookup stays local and leaves files unopened. The `.\Richy.cmd skills` command still lists only the bundled skills.
 
+### Review a web interface
+
+Ask [UI & Web Designer](.agents/skills/web-designer/SKILL.md) to simplify a page or check an interaction. Try “Use $web-designer to review the save flow on a narrow screen and verify keyboard access.” Run `.\Richy.cmd locate web-designer` to see which copy Richy finds. The [optional browser check](.agents/skills/web-designer/SKILL.md#verify-through-use) runs locally with Node.js and Edge or Chrome.
+
 ## Start an agent
 
 Choose or change a command-line client. The default launcher uses Codex. For a different client select a provider once, then start a new session from the repository.

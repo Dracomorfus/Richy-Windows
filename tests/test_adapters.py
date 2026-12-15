@@ -116,6 +116,19 @@ class Skills(TestCase):
         self.assertIn(phrase, guide)
         self.assertIn("description:", guide)
 
+    def test_web_designer(self):
+        self.check("web-designer", 'check-flow.mjs demo "Save trail" "Trail saved"')
+        skill = ROOT / ".agents/skills/web-designer"
+        with tempfile.TemporaryDirectory() as folder, environment(RICHY_HOME=folder, RICHY_LOCAL=folder):
+            (Path(folder) / "MCPFS").mkdir()
+            found = subprocess.check_output(
+                [sys.executable, str(ROOT / "richy.py"), "locate", "web-designer"], encoding="utf8"
+            )
+            self.assertEqual(Path(found.strip()), skill / "SKILL.md")
+        for name in ("scripts/check-flow.mjs", "scripts/demo.html", "references/interaction-examples.md",
+                     "agents/openai.yaml", "package.json", "package-lock.json"):
+            self.assertTrue((skill / name).is_file(), name)
+
     def test_navigation(self):
         self.check("richy-navigation", "vm plan")
 
