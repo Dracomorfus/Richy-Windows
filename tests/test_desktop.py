@@ -185,6 +185,7 @@ class Desktop(unittest.TestCase):
         self.assertIn(event, source)
         fixture = r"""
 # Simulate only the external probes. Exercise the real refresh and tab handlers.
+function Start-Process($FilePath, $ArgumentList, $WorkingDirectory) { $script:opened = $ArgumentList }
 function New-ManagerJob($kind, $line) {
     if ($line -notin 'Richy.cmd manage --status github','Richy.cmd manage --status langfuse','Richy.cmd manage --status vm') {
         throw 'Unexpected external request'
@@ -220,6 +221,17 @@ $win.Add_ContentRendered({
         $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)
         if ($win.Title -ne 'Nova for Windows' -or $ui.Launch.Content -ne 'Start Nova') { throw 'Incorrect label' }
         if ($ui.Settings.Items.Count -ne 3 -or !$ui.Launch.IsVisible) { throw 'Missing workspace tab' }
+        if (!$ui.PeerSetup.IsVisible -or !$ui.PeerSkip.IsVisible -or $ui.PeerSkip.ActualWidth -ge $ui.PeerSetup.ActualWidth) { throw 'Missing sync offer or smaller Skip' }
+        $ui.PeerSetup.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        if ($script:opened -ne '/d /k Richy.cmd peer setup') { throw 'Wrong sync setup command' }
+        $script:prefs.peer_skipped=$true
+        Show-Profile
+        if ($ui.PeerOffer.IsVisible) { throw 'Skip should suppress offer' }
+        $script:prefs.peer_enabled=$true
+        $script:prefs.peer_paused=$true
+        Show-Profile
+        $win.UpdateLayout()
+        if (!$ui.PeerPause.IsVisible -or $ui.PeerSkip.IsVisible -or $ui.PeerPause.Content -ne 'Resume') { throw 'Missing resume control' }
         $ui.Refresh.RaiseEvent($click)
         if ($ui.Refresh.IsEnabled -or !$ui.Body.IsEnabled) { throw 'Refresh should only disable itself' }
         Update-Checks

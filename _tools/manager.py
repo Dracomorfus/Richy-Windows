@@ -26,7 +26,17 @@ def configured():
 def state():
     machine = config()
     settings = connections.read(ROOT)
+    peer = {}
+    if configured():
+        from peer.platform import locations
+        try:
+            peer = json.loads((locations()[1]/"settings.json").read_bytes())
+        except (OSError, ValueError):
+            pass
     return dict(
+        peer_enabled=bool(peer.get("enabled")),
+        peer_skipped=bool(peer.get("skipped")),
+        peer_paused=bool(peer.get("paused")),
         ready=configured(),
         **identity(machine),
         ask_name="name" not in machine,

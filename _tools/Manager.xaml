@@ -211,10 +211,22 @@
          <Button Name="Rename" Margin="0,0,8,8">Change name</Button>
          <Button Name="Verify" Margin="0,0,0,8" ToolTip="Verify GitHub and the private data folder">Check setup</Button>
         </WrapPanel>
+        <Border Name="PeerOffer" Background="{DynamicResource Soft}" CornerRadius="9" Padding="14,10" Margin="0,4,0,6">
+         <StackPanel>
+          <TextBlock Text="Continue on your other computers" FontWeight="SemiBold"/>
+          <TextBlock Name="PeerHint" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,8">Recommended · Review your files before pairing with Tailscale and Syncthing.</TextBlock>
+          <WrapPanel>
+           <Button Name="PeerSetup" Style="{StaticResource Primary}" Margin="0,0,10,0">Set up sync</Button>
+           <Button Name="PeerSkip" FontSize="12" Padding="10,4" MinHeight="30">Skip</Button>
+           <Button Name="PeerPause" Visibility="Collapsed">Pause</Button>
+          </WrapPanel>
+         </StackPanel>
+        </Border>
        </StackPanel>
       </TabItem>
       <TabItem Name="Connections" Header="Connections">
        <StackPanel>
+        <Button Name="PeerManage" HorizontalAlignment="Left" Margin="0,0,0,10">Cross-device sync</Button>
         <DockPanel>
          <Button Name="SignIn" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">Sign in to GitHub</Button>
          <StackPanel>

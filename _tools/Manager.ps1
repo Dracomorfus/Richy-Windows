@@ -84,6 +84,14 @@ function Edit-Setup {
     }
 }
 function Show-Profile {
+    $ui.PeerOffer.Visibility = if ($prefs.peer_skipped -and !$prefs.peer_enabled) { 'Collapsed' } else { 'Visible' }
+    $ui.PeerSkip.Visibility = if ($prefs.peer_enabled) { 'Collapsed' } else { 'Visible' }
+    $ui.PeerPause.Visibility = if ($prefs.peer_enabled) { 'Visible' } else { 'Collapsed' }
+    if ($prefs.peer_enabled) {
+        $ui.PeerSetup.Content = 'Sync status'
+        $ui.PeerPause.Content = if ($prefs.peer_paused) { 'Resume' } else { 'Pause' }
+        $ui.PeerHint.Text = 'Review device status and pending transfers.'
+    }
     $script:label = if ($prefs.name) { $prefs.name } else { 'Richy' }
     Display-Identity $label $prefs.initial
     $ui.Launch.Content = "Start $label"
@@ -289,6 +297,22 @@ $ui.Browse.Add_Click({
 $githubLogin = { Run-Task github 'gh.exe auth login --hostname github.com --web' 'Complete sign-in with GitHub in the other window.' $true }
 $ui.GitHub.Add_Click($githubLogin)
 $ui.SignIn.Add_Click($githubLogin)
+$ui.PeerSetup.Add_Click({
+    $action = if ($prefs.peer_enabled) { 'status' } else { 'setup' }
+    Start-Process -FilePath $env:ComSpec -ArgumentList "/d /k Richy.cmd peer $action" -WorkingDirectory $root
+})
+$ui.PeerManage.Add_Click({
+    Start-Process -FilePath $env:ComSpec -ArgumentList '/d /k Richy.cmd peer setup' -WorkingDirectory $root
+})
+$ui.PeerSkip.Add_Click({
+    & .\Richy.cmd peer skip | Out-Null
+    if (!$LASTEXITCODE) { $ui.PeerOffer.Visibility='Collapsed'; $prefs.peer_skipped=$true }
+})
+$ui.PeerPause.Add_Click({
+    $action = if ($prefs.peer_paused) { 'resume' } else { 'pause' }
+    & .\Richy.cmd peer $action | Out-Null
+    if (!$LASTEXITCODE) { $prefs.peer_paused=!$prefs.peer_paused; Show-Profile }
+})
 $ui.Refresh.Add_Click({ Refresh-Status })
 foreach ($key in $services.Keys) {
     $ui[$key+'Card'].Add_Click({ $ui.Connections.IsSelected = $true; [void]$ui.Connections.Focus() })

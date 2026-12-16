@@ -50,6 +50,10 @@ scripts = {
     "sync": "sync",
     "computer": "computer",
 }
+if sys.argv[1:2] == ["peer"]:
+    from peer.cli import entry
+    del sys.argv[1]
+    sys.exit(entry())
 if sys.argv[1:2] and sys.argv[1] in scripts:
     if sys.argv[1] == "start" and os.name == "nt" and sys.stdin and sys.stdin.isatty():
         from manager import configured
@@ -71,6 +75,7 @@ commands.add_parser("status")
 resume_command = commands.add_parser("resume", help="recover the current chat checkpoint and live facts")
 resume_command.add_argument("--hook", action="store_true", help=argparse.SUPPRESS)
 commands.add_parser("skills")
+commands.add_parser("peer", help="set up, inspect or resume cross-device work")
 lookup = commands.add_parser("locate", help="Find a named file or skill in MCPFS, then bundled skills")
 lookup.add_argument("name")
 attention = commands.add_parser("attention", help="bring Richy forward for a question or completed work")
@@ -78,6 +83,8 @@ attention.add_argument("reason", choices=("question", "done"))
 for name, fields in [("checkpoint", ["goal", "done", "next", "evidence"]), ("note", ["fact", "evidence"])]:
     command = commands.add_parser(name)
     if name == "checkpoint":
+        command.add_argument("--file", action="append", default=[], help="required MCPFS file, repeatable")
+        command.add_argument("--repo", type=Path, help="include a sanitized Git reference")
         command.add_argument("--task", help="link the handoff to a task's current facts")
         command.add_argument(
             "--field", action="append", default=[], help="name a field the next agent will need (repeatable)"
@@ -135,6 +142,9 @@ elif args.action == "status":
 elif args.action == "skills":
     for skill in sorted((root / ".agents/skills").glob("*/SKILL.md")):
         print(skill.parent.name)
+    from peer.cli import active_skills
+    for name in sorted(active_skills()):
+        print(name)
 elif args.action == "locate":
     from lookup import locate
 
@@ -193,4 +203,11 @@ else:
             fields if args.task else [],
             {"goal": args.goal, "done": args.done, "next": args.next, "evidence": args.evidence},
         )
+    if args.action == "checkpoint":
+        from peer.cli import checkpoint
+        if not args.task and chat_id:
+            from _tools.task_state import resume
+            args.task = resume(root,chat_id).get("task")
+        checkpoint(args.task.lower() if args.task else None, {k:getattr(args,k) for k in ("goal","done","next","evidence")},
+                   args.file, args.repo)
     print(path)

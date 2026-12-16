@@ -1,5 +1,7 @@
 # Richy for Windows
 
+[Continue work on another computer](PEER-SYNC.md) with optional Tailscale and Syncthing pairing for Codex.
+
 Richy gives an AI coding client a Windows workspace it can pick up again after a long task. It records sourced corrections, recovers only the current conversation, coordinates work in separate Git worktrees and checks results in the Windows desktop.
 
 This is an independent Windows edition derived from [Richy-Omarchy](https://github.com/Dracomorfus/Richy-Omarchy/tree/43f3b19ad8403cdf0178ff19e770455f09686666). It has its own history and release path. The project includes no personal workspace history, automatic upstream sync, phone emulator or transcription stack.

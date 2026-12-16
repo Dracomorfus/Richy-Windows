@@ -23,6 +23,11 @@ def locate(base, name):
             raise error
 
     ordinary(base)
+    from peer.platform import enabled
+    from peer.engine import skill_candidates
+    from peer.cli import active_skills
+    restricted = enabled()
+    active = set(active_skills().values()) if restricted else set()
     wanted = name.casefold()
     matches = []
     for folder, dirs, files in base.walk(on_error=inaccessible):
@@ -31,6 +36,12 @@ def locate(base, name):
             key = filename.casefold()
             if key == "skill.md":
                 named_skill = folder != base and folder.name.casefold() == wanted
+                if (restricted or (base/"Skills") in folder.parents) and (named_skill or key == wanted):
+                    if restricted and folder/filename not in active:
+                        continue
+                    eligible = skill_candidates(base, folder.name, "Windows")
+                    if len(eligible) != 1 or folder / filename not in eligible:
+                        continue
             else:
                 named_skill = key == wanted + ".md"
             if key == wanted or named_skill:

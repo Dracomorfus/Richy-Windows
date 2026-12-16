@@ -180,6 +180,8 @@ def run_session(args, env):
         stop.set()
         thread.join()
         sync_once()
+        from peer.cli import flush
+        flush()
 
 
 def launch():
@@ -208,6 +210,11 @@ def launch():
             )
     if client == "claude":
         args[1:1] = ["--session-id", env["RICHY_CHAT_ID"]]
+    if client == "codex":
+        from peer.cli import prepare_launch, instruction
+        selected = prepare_launch()
+        if selected:
+            args[-1] = instruction(selected)
     raise SystemExit(run_session(args, env))
 
 
