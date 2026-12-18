@@ -103,3 +103,40 @@ class Launcher(Case):
             self.assertTrue(request["start"].endswith(" start"))
             launcher.shortcut(False, False)
             self.assertFalse(json.loads(ps.call_args.kwargs["input"])["install"])
+
+    def test_missing_terminal_and_disabled_alias(self):
+        for package, state, repair in (
+            ("missing", "missing_package", "winget.exe install --id Microsoft.WindowsTerminal"),
+            ("installed", "missing_alias", "App execution aliases"),
+            ("", "unknown", "Could not check"),
+        ):
+            with (
+                self.subTest(package=package),
+                environment(LOCALAPPDATA=str(self.tmp)),
+                patch.object(launcher, "endpoint", return_value=False),
+                patch.object(launcher, "config", return_value={"github": "test"}),
+                patch.object(launcher.shutil, "which", return_value=None),
+                patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, package)) as ps,
+                patch.object(subprocess, "Popen") as start,
+            ):
+                with self.assertRaisesRegex(ValueError, repair):
+                    launcher.start("start")
+                self.assertEqual(launcher.status()["terminal"]["state"], state)
+                self.assertIn("Get-AppxPackage", ps.call_args.args[0][-1])
+                start.assert_not_called()
+
+    def test_terminal_path_and_probe_failure(self):
+        with (
+            environment(LOCALAPPDATA=str(self.tmp)),
+            patch.object(launcher, "endpoint", return_value=False),
+            patch.object(launcher.shutil, "which", return_value=None) as which,
+            patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("powershell", 6)) as ps,
+        ):
+            self.assertEqual(launcher.status()["terminal"]["state"], "unknown")
+            alias = self.tmp / "Microsoft/WindowsApps/wt.exe"
+            alias.parent.mkdir(parents=True)
+            alias.touch()
+            self.assertEqual(launcher.status()["terminal"]["state"], "missing_path")
+            which.return_value = str(alias)
+            self.assertEqual(launcher.status()["terminal"]["state"], "ready")
+            ps.assert_called_once()

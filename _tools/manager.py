@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import connections
+import launcher
 import setup
 import vm
 from native import ROOT, config, display_name, identity
@@ -155,11 +156,31 @@ def verify():
     return info
 
 
+def enable_tray(action):
+    # start() also checks the current Terminal installation when the tray already exists.
+    info = launcher.start("start")
+    pid = info.get("pid")
+    if not info.get("running") or type(pid) is not int or pid <= 0 or not isinstance(info.get("conflicts"), list):
+        raise ValueError("Could not verify shortcut registration. Run Richy.cmd launcher status and retry.")
+    if info["conflicts"]:
+        keys = ", ".join(info["conflicts"])
+        raise ValueError(f"Tray running. Shortcuts already in use: {keys}. Use Richy.cmd launcher configure.")
+    if action == "startup":
+        try:
+            links = launcher.shortcut(True, True)
+        except subprocess.SubprocessError as exc:
+            raise ValueError("Could not add shortcuts. Check for conflicting Start or Startup links.") from exc
+        if not (links.get("start_menu") and links.get("startup")):
+            raise ValueError("Could not verify Start and sign-in shortcuts.")
+    return {"registered": True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     for action in ("state", "apply", "verify", "rename"):
         group.add_argument("--" + action, action="store_true", help=argparse.SUPPRESS)
+    group.add_argument("--tray", choices=("start", "startup"), help=argparse.SUPPRESS)
     group.add_argument("--status", choices=CHECKS, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.status:
@@ -174,6 +195,8 @@ def main():
         return rename(json.load(sys.stdin))
     if os.name != "nt":
         raise ValueError("Richy Manager requires Windows 11.")
+    if args.tray:
+        return enable_tray(args.tray)
     sys.exit(subprocess.call(["cmd.exe", "/d", "/c", "Setup.cmd"], cwd=ROOT))
 
 

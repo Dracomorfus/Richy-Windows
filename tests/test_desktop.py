@@ -242,6 +242,12 @@ $win.Add_ContentRendered({
         $ui.Settings.SelectedIndex = 2
         $win.UpdateLayout()
         if (!$ui.Tray.IsVisible -or !$ui.Remove.IsVisible -or !$ui.Startup.IsVisible) { throw 'Missing tray options' }
+        Finish-Task @{kind='tray'; process=@{ExitCode=0}; output=@{Result='{"registered":true}'}}
+        if ($ui.Status.Text -notlike '*registered*') { throw 'Unverified tray message' }
+        try {
+            Finish-Task @{kind='startup'; process=@{ExitCode=1}; output=@{Result='{"error":"Enable wt.exe in App execution aliases."}'}}
+        } catch { Feedback $_.Exception.Message $true }
+        if ($ui.Status.Text -notlike '*App execution aliases*') { throw 'Missing Terminal repair' }
         foreach ($key in 'GitHub','Langfuse','Vm') {
             if (!$ui[$key+'Card'].IsVisible -or $ui[$key+'Status'].ActualWidth -le 0) { throw 'Hidden status' }
         }
