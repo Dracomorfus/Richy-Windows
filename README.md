@@ -123,6 +123,10 @@ The first command adds a Start menu link and runs the tray at sign-in for the cu
 
 For a session-only check, choose **Start tray** in Manager. If `wt.exe` is unavailable, Manager and `.\Richy.cmd launcher status` explain what to check. Install Windows Terminal if the package is missing, enable its **App execution alias** if installed, or restore `%LOCALAPPDATA%\Microsoft\WindowsApps` to your user PATH if the alias exists there. Retry **Start tray** and check for a running tray, a PID and an empty `conflicts` list. Manager only adds sign-in startup when you choose **Add to Start and run at sign-in** and registration succeeds.
 
+If Windows Terminal keeps disappearing, check [WinHance's removal list](https://winhance.net/docs/features/software-apps/windows-apps.html) under **Settings > Background tasks**. If Terminal is listed, choose **Stop keeping removed** for Terminal only. Under **Software & Apps > Windows Apps & Features**, select **Terminal** and click **Install Selected Items** if it is missing. If WinHance is unrelated, use [Microsoft's installation options](https://learn.microsoft.com/en-us/windows/terminal/install). After reopening WinHance or signing in again, check `where.exe wt.exe` and `.\Richy.cmd launcher status`.
+
+If Terminal is ready and only Start or sign-in shortcuts report a Git error, open the Richy folder in PowerShell and run `git rev-parse --path-format=absolute --git-common-dir`. A successful lookup confirms Git can locate the checkout. Retry with `.\Richy.cmd launcher start`. An interrupted lookup alone is no reason to reinstall or clone again.
+
 If another app owns a key, Richy shows the conflict in the menu and leaves the other keys active. Assign another combination using two or three modifiers from Ctrl, Alt and Shift, followed by a letter, digit, Space or Backtick.
 
 ```powershell
