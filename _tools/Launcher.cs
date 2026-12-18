@@ -8,6 +8,7 @@ public sealed class RichyKeys : NativeWindow, IDisposable {
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder buf, int n);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder buf, int n);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int process);
     private delegate bool Visitor(IntPtr h, IntPtr unused);
     [DllImport("user32.dll")] static extern bool EnumWindows(Visitor visit, IntPtr unused);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -37,12 +38,32 @@ public sealed class RichyKeys : NativeWindow, IDisposable {
         for(int i=1;i<=3;i++) UnregisterHotKey(Handle,i);
         DestroyHandle();
     }
+    static bool IsTerminal(IntPtr h) {
+        var name = new StringBuilder(128);
+        GetClassName(h, name, name.Capacity);
+        return name.ToString() == "CASCADIA_HOSTING_WINDOW_CLASS";
+    }
+
+    // A tab title can change. Check the HWND's owner before touching a remembered window.
+    public static string TerminalOwner(IntPtr h) {
+        if (!IsTerminal(h)) return null;
+        int pid;
+        uint thread = GetWindowThreadProcessId(h, out pid);
+        if (thread == 0) return null;
+        try {
+            using (var process = System.Diagnostics.Process.GetProcessById(pid)) {
+                return pid + ":" + thread + ":" + process.StartTime.ToUniversalTime().Ticks;
+            }
+        } catch (ArgumentException) { return null; }
+          catch (InvalidOperationException) { return null; }
+          catch (System.ComponentModel.Win32Exception) { return null; }
+    }
+
     public static IntPtr Terminal(string title) {
         IntPtr found=IntPtr.Zero;
         EnumWindows(delegate(IntPtr h, IntPtr _){
+            if (!IsTerminal(h)) return true;
             var text=new StringBuilder(512);
-            GetClassName(h,text,512);
-            if (text.ToString()!="CASCADIA_HOSTING_WINDOW_CLASS") return true;
             GetWindowText(h,text,512);
             if (text.ToString()!=title) return true;
             found=h;

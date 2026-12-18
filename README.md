@@ -18,9 +18,9 @@ Use Windows 11 x64, a GitHub account and a dedicated data folder. **[Download th
 
 Open Manager from the tray’s right-click menu, double-click `Setup.cmd` in your checkout or run `.\Richy.cmd manage`. GitHub, Langfuse and Windows VM stay visible above the tabs. Manager checks them when it opens. Choose **Refresh status** to check again or select a card for details.
 
-- **Workspace** lets you start a chat, sign in to your AI client, change the assistant’s name or edit the saved client and data folder. **Check setup** verifies GitHub and the folder.
-- **Connections** shows the saved GitHub account and explains each result. Manager checks the active GitHub CLI account and tests Langfuse authentication only when tracing is enabled. It sends no traces. VM status describes the local lab container. Checking it leaves the VM and Docker engine as they are.
-- **Tray & shortcuts** shows the default keys and lets you start the tray or run it at sign-in. **Remove tray** removes this copy’s shortcuts and stops the tray. Existing chats and files remain available.
+- **Workspace** shows the selected model, the active GitHub CLI login and the Codex CLI account on this PC. You can start a chat, sign in to your AI client, change the assistant’s name or edit the saved client and data folder. **Check setup** verifies GitHub and the folder.
+- **Connections** compares the active GitHub CLI login with the saved account and flags mismatches. For Codex, Manager uses [the local account check](https://developers.openai.com/codex/app-server/) to show the ChatGPT email when available, API key mode or sign-in status. This check sends no chat prompt and never displays a key. Refresh after switching accounts outside Manager. Manager tests Langfuse authentication only when tracing is enabled. It sends no traces. VM status describes the local lab container. Checking it leaves the VM and Docker engine as they are.
+- **Tray & shortcuts** shows all three configured shortcuts, including the drop-down (Ctrl+Alt+Backtick by default), and lets you start the tray or run it at sign-in. **Remove tray** removes this copy’s shortcuts and stops the tray. Existing chats and files remain available.
 
 ### Choose a name
 
@@ -134,7 +134,7 @@ If another app owns a key, Richy shows the conflict in the menu and leaves the o
 .\Richy.cmd launcher reset
 ```
 
-Keep the drop-down in its own single-tab window. Richy identifies it by its dedicated title. Renaming the tab or switching tabs can cause a later toggle to open another session. A minimized session is still running. Closing the terminal ends it. [Windows interaction design and testing](02_work/launcher.md) explains the decisions.
+Richy finds the drop-down by its initial title, then remembers the window and verifies its owner on each toggle. Changing tabs or restarting the tray keeps the same window, including unsent input. The shortcut shows the entire Terminal window with its currently selected tab. Closing the window frees the shortcut to launch a new session. After an upgrade, restart the tray. If an earlier version left duplicate chats, review them before closing any you no longer need. [Windows interaction design and testing](02_work/launcher.md) explains the decisions.
 
 ## Connect MCP
 

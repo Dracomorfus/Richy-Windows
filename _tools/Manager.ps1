@@ -74,7 +74,7 @@ function Edit-Setup {
     $ui.Provider.SelectedItem = $clients[$prefs.provider]
     $ui.Model.Text = $prefs.model
     $ui.Install.IsChecked = !$prefs.ready
-    if ($prefs.github) { $ui.Identity.Text = 'Saved account  @' + $prefs.github }
+    $ui.ClientIdentity.Visibility = if ($prefs.provider -eq 'codex') { 'Visible' } else { 'Collapsed' }
     if ($prefs.ready) {
         Page Form 'Edit setup' 'Changes apply to future sessions.'
         Feedback 'Restart the tray after changing the data folder.'
@@ -95,6 +95,10 @@ function Show-Profile {
     $ui.Selected.Text = $clients[$prefs.provider] + '   /   ' + $model
     $ui.Account.Text = 'GitHub   /   Saved account @' + $prefs.github
     $ui.Location.Text = $prefs.folder
+    foreach ($key in 'menu','new','dropdown') {
+        $field = if ($key -eq 'dropdown') { 'DropKey' } else { $key + 'Key' }
+        $ui[$field].Text = ([string]$prefs.shortcuts.$key).Replace('Backtick',('Backtick (' + [char]96 + ')'))
+    }
     Feedback 'Select a status for details. Check setup verifies GitHub and your data folder.'
 }
 function Request {
@@ -140,8 +144,21 @@ function Run-Task($kind, $line, $message, [bool]$interactive=$false, $payload=$n
 }
 
 # Read-only checks may finish in any order. They never lock the form or prevent closing.
-function Set-Indicator($key, $text='Unverified', $detail='Refresh status to try again.', $tone='warning') {
+function Set-Indicator($key, $text='Unverified', $detail='Refresh status to try again.', $tone='warning', $account=$null) {
     $brush = switch ($tone) { 'good' { 'Accent' } 'warning' { 'Warning' } default { 'Muted' } }
+    $who = if ($account) { $account } else { $text }
+    if ($key -eq 'codex') {
+        $ui.CodexUser.Text = $who
+        $ui.ClientIdentity.Text = $ui.CodexAccount.Text = "Codex CLI   /   $who"
+        $ui.CodexDetail.Text = $detail
+        return
+    }
+    if ($key -eq 'github') {
+        if ($text -eq 'Mismatch') { $who += "   (saved @$($prefs.github))" }
+        $ui.GitHubUser.Text = $who
+        $ui.Identity.Text = "GitHub CLI   /   $who"
+        if ($account) { $detail = "Active account $account. $detail" }
+    }
     $ui[$key+'Status'].Text = $text
     $ui[$key+'Status'].Foreground = $win.Resources[$brush]
     $ui[$key+'Detail'].Text = $detail
@@ -154,9 +171,12 @@ function Refresh-Status {
     $ui.Refresh.IsEnabled = $false
     $script:summary = 'Checking services...'
     if ($ui.Dashboard.IsVisible) { $ui.Intro.Text = $script:summary }
-    foreach ($key in $services.Keys) {
+    $keys = if ($ui.Dashboard.IsVisible) { @($services.Keys) + 'codex' } else { 'github','codex' }
+    foreach ($key in $keys) {
         Set-Indicator $key 'Checking...' 'Waiting for a result.' 'neutral'
-        try { $checks[$key] = New-ManagerJob $key "Richy.cmd manage --status $key" }
+        $line = "Richy.cmd manage --status $key"
+        if ($key -in 'github','codex') { $line += ' --show-account' }
+        try { $checks[$key] = New-ManagerJob $key $line }
         catch { Set-Indicator $key }
     }
     if ($checks.Count) { $timer.Start() } else { Update-Checks }
@@ -168,7 +188,7 @@ function Update-Checks {
         try {
             $result = $job.output.Result | ConvertFrom-Json
             if ($job.process.ExitCode -ne 0 -or !$result.label -or !$result.detail) { throw 'Missing result' }
-            Set-Indicator $key $result.label $result.detail $result.tone
+            Set-Indicator $key $result.label $result.detail $result.tone $result.account
         } catch { Set-Indicator $key } finally {
             $job.process.Dispose()
             $checks.Remove($key)
@@ -218,7 +238,7 @@ function Finish-Task($job) {
         if ($proc.ExitCode -ne 0 -or !$data.folder) { throw 'Could not confirm settings. Run Richy.cmd setup --check.' }
         $script:prefs = $data
         Show-Profile
-        if ($ui.Dashboard.IsVisible) { Refresh-Status }
+        if ($ui.Dashboard.IsVisible -or $ui.Form.IsVisible) { Refresh-Status }
         if ($data.message) { Feedback $data.message }
         return
     }
@@ -261,7 +281,7 @@ $timer.Add_Tick({
             Feedback $_.Exception.Message $true
             if ($job.kind -eq 'verify') { Refresh-Status }
         } finally { $job.process.Dispose() }
-        if ($job.kind -eq 'github' -and $prefs.ready) { Refresh-Status }
+        if ($job.kind -in 'github','login') { Refresh-Status }
     }
     if (!$script:task -and !$checks.Count) { $timer.Stop() }
 })
@@ -281,6 +301,7 @@ $ui.Prepare.Add_Click({
 })
 $ui.Provider.Add_SelectionChanged({
     $ui.Model.Text = ''
+    $ui.ClientIdentity.Visibility = if ($ui.Provider.SelectedIndex -eq 0) { 'Visible' } else { 'Collapsed' }
     $ui.Format.Text = switch ($ui.Provider.SelectedIndex) {
         3 { 'Required for Grok. Enter the exact xai/grok-... ID from OpenCode.' }
         2 { 'Enter provider/model or leave blank for the client default.' }

@@ -153,6 +153,7 @@
       </StackPanel>
      </Grid>
      <TextBlock Name="Format" Style="{StaticResource Hint}" Margin="0,5,0,20"/>
+     <TextBlock Name="ClientIdentity" Style="{StaticResource Hint}" Margin="0,-12,0,14">Codex CLI account is being checked…</TextBlock>
      <CheckBox Name="Install" FontWeight="SemiBold" VerticalContentAlignment="Center">Install missing tools and set up the private runtime</CheckBox>
      <TextBlock Style="{StaticResource Hint}" Margin="20,4,0,10">Includes Node.js, FFmpeg, Python libraries and the selected client.</TextBlock>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -198,6 +199,14 @@
          <StackPanel>
           <TextBlock Style="{StaticResource Hint}">AI client and model</TextBlock>
           <TextBlock Name="Selected" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <Grid Margin="0,9,0,0">
+           <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+           <TextBlock Style="{StaticResource Hint}">Codex CLI</TextBlock>
+           <TextBlock Name="CodexUser" Grid.Column="1" TextWrapping="Wrap">Checking…</TextBlock>
+           <TextBlock Grid.Row="1" Style="{StaticResource Hint}">GitHub CLI</TextBlock>
+           <TextBlock Name="GitHubUser" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap">Checking…</TextBlock>
+          </Grid>
           <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,2">Private data folder</TextBlock>
           <TextBlock Name="Location" TextWrapping="Wrap"/>
          </StackPanel>
@@ -222,7 +231,9 @@
           <TextBlock Name="GitHubDetail" Style="{StaticResource Hint}"/>
          </StackPanel>
         </DockPanel>
-        <Border Margin="0,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="0,16">
+        <TextBlock Name="CodexAccount" TextWrapping="Wrap" Margin="0,14,0,0" Style="{StaticResource Label}"/>
+        <TextBlock Name="CodexDetail" Style="{StaticResource Hint}"/>
+        <Border Margin="0,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="0,14">
          <StackPanel>
           <TextBlock Style="{StaticResource Label}">Langfuse</TextBlock>
           <TextBlock Name="LangfuseDetail" Style="{StaticResource Hint}"/>
@@ -236,9 +247,10 @@
        <StackPanel>
         <Border Background="{DynamicResource Soft}" CornerRadius="10" Padding="18,14">
          <StackPanel>
-          <TextBlock Style="{StaticResource Label}">Default keyboard shortcuts</TextBlock>
-          <DockPanel Margin="0,4"><TextBlock Width="165" FontWeight="SemiBold">Ctrl+Alt+Space</TextBlock><TextBlock>Open the tray menu</TextBlock></DockPanel>
-          <DockPanel><TextBlock Width="165" FontWeight="SemiBold">Ctrl+Alt+Shift+R</TextBlock><TextBlock>Start a new chat</TextBlock></DockPanel>
+          <TextBlock Style="{StaticResource Label}">Keyboard shortcuts</TextBlock>
+          <DockPanel Margin="0,6,0,0"><TextBlock Name="MenuKey" Width="190" FontWeight="SemiBold"/><TextBlock>Open the tray menu</TextBlock></DockPanel>
+          <DockPanel Margin="0,6,0,0"><TextBlock Name="NewKey" Width="190" FontWeight="SemiBold"/><TextBlock>Start a new chat</TextBlock></DockPanel>
+          <DockPanel Margin="0,6,0,0"><TextBlock Name="DropKey" Width="190" FontWeight="SemiBold"/><TextBlock TextWrapping="Wrap">Show or hide the drop-down</TextBlock></DockPanel>
          </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,12">Shortcuts work while the tray is running and require Windows Terminal.</TextBlock>
