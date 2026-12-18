@@ -15,12 +15,21 @@ import connections
 from native import ROOT, home, save
 
 sys.path.insert(0, str(ROOT / "tests"))
+from fixture_environment import FocusInterrupted
 
 
 class Results(unittest.TextTestResult):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.cases = {}
+        self.interruptions = {}
+
+    def addError(self, test, err):
+        if isinstance(err[1], FocusInterrupted):
+            self.interruptions[test.id()] = err[1].step
+        else:
+            self.interruptions.pop(test.id(), None)
+        super().addError(test, err)
 
     def startTest(self, test):
         self.start = time.perf_counter()
@@ -33,6 +42,8 @@ class Results(unittest.TextTestResult):
         status = (
             "fail"
             if included(self.failures)
+            else "interrupted"
+            if test.id() in self.interruptions
             else "error"
             if included(self.errors)
             else "blocked"
@@ -54,6 +65,7 @@ class Results(unittest.TextTestResult):
             {
                 "name": name,
                 "status": status,
+                **({"step": self.interruptions[name]} if status == "interrupted" else {}),
                 "ms": round(1000 * (time.perf_counter() - self.start)),
                 "mode": "live" if name.startswith("test_desktop.") else "replay",
             },
@@ -67,10 +79,12 @@ def compare(previous, current):
         "missing": sorted(old.keys() - current.keys()),
         "new": sorted(current.keys() - old.keys()),
         "regressed": sorted(
-            k for k in old.keys() & current.keys() if old[k] == "pass" and current[k] != "pass"
+            k for k in old.keys() & current.keys()
+            if old[k] == "pass" and current[k] not in ("pass", "interrupted")
         ),
         "recovered": sorted(
-            k for k in old.keys() & current.keys() if old[k] != "pass" and current[k] == "pass"
+            k for k in old.keys() & current.keys()
+            if old[k] not in ("pass", "interrupted") and current[k] == "pass"
         ),
     }
 
@@ -149,6 +163,8 @@ def main():
         passed=passed,
         trace={"mode": "offline"},
     )
+    if result.interruptions:
+        report["interruptions"] = result.interruptions
     receipt = folder / run / "report.json"
     save(receipt, report)
     ok = passed
