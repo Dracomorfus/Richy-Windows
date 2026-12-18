@@ -2,41 +2,21 @@
 
 import json
 import os
-import queue
-import threading
-import shutil
-import subprocess
-from providers import locate
-import time
+
+from codex_stdio import CodexSession
 
 
 MARKER = "<!-- richy-worker-claims -->"
 HEADING = "## Richy worker claims"
 
 
-class LinearSession:
+class LinearSession(CodexSession):
+    timeout = 30
+    experimental = True
+
     def __enter__(self):
-        self.process = subprocess.Popen(
-            [locate("codex") or "codex", "app-server", "--stdio"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        self.incoming = queue.Queue()
-
-        def pump():
-            for line in self.process.stdout:
-                self.incoming.put(line)
-            self.incoming.put(None)
-
-        threading.Thread(target=pump, daemon=True).start()
-        self.request_id = 0
+        super().__enter__()
         try:
-            self.request(
-                "initialize",
-                {"clientInfo": {"name": "richy", "version": "1"}, "capabilities": {"experimentalApi": True}},
-            )
-            self.send({"method": "initialized"})
             thread = self.request(
                 "thread/start",
                 {"ephemeral": True, "sandbox": "read-only", "cwd": os.getcwd(), "approvalPolicy": "never"},
@@ -46,44 +26,6 @@ class LinearSession:
         except BaseException:
             self.close()
             raise
-
-    def __exit__(self, *exc):
-        self.close()
-
-    def close(self):
-        self.process.stdin.close()
-        self.process.terminate()
-        try:
-            self.process.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
-        finally:
-            self.process.stdout.close()
-
-    def send(self, message):
-        self.process.stdin.write(json.dumps(message).encode() + b"\n")
-        self.process.stdin.flush()
-
-    def request(self, method, params):
-        """JSON-RPC over stdio. Notifications can interleave with the reply."""
-        self.request_id += 1
-        self.send({"id": self.request_id, "method": method, "params": params})
-        deadline = time.monotonic() + 30
-        while True:
-            try:
-                line = self.incoming.get(timeout=max(0, deadline - time.monotonic()))
-            except queue.Empty:
-                raise RuntimeError(f"Codex timed out during {method}. Check the Linear connection.")
-            if not line:
-                raise RuntimeError(f"Codex exited before answering {method}.")
-            packet = json.loads(line)
-            if "method" in packet and "id" in packet:
-                raise RuntimeError("Codex needs interactive input. Publish the report in the connected chat.")
-            if packet.get("id") == self.request_id:
-                if "error" in packet:
-                    raise RuntimeError(f"Codex {method} failed: {packet['error'].get('message')}")
-                return packet["result"]
 
     def call(self, tool, **arguments):
         response = self.request(

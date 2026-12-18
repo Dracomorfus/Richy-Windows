@@ -4,11 +4,13 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 import connections
 import launcher
+from codex_stdio import CodexSession
 import setup
 import vm
 from native import ROOT, config, display_name, identity
@@ -32,6 +34,7 @@ def state():
         **identity(machine),
         ask_name="name" not in machine,
         github=machine.get("github", ""),
+        shortcuts={key: value["label"] for key, value in launcher.options().items()},
         folder=machine.get("home") or str(Path.home() / "RichyData"),
         provider=settings.get("provider", "codex"),
         model=settings.get("model", ""),
@@ -42,13 +45,41 @@ def indicator(label, detail, tone="neutral"):
     return dict(label=label, detail=detail, tone=tone)
 
 
-def github_status():
-    account = config().get("github")
-    if not account:
+def github_status(show_account=False):
+    saved = config().get("github")
+    if not saved and not show_account:
         return indicator("Not linked", "Sign in to GitHub and save your setup.")
-    if setup.github() != account:
-        return indicator("Mismatch", "GitHub CLI is using another account. Run gh auth switch.", "warning")
-    return indicator("Connected", "GitHub CLI verified the saved account.", "good")
+    active = setup.github()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", active):
+        raise ValueError("Unexpected GitHub login")
+    if not saved:
+        result = indicator("Not linked", "Save your setup to link this GitHub account.")
+    elif active.casefold() != saved.casefold():
+        result = indicator("Mismatch", "GitHub CLI is using another account. Run gh auth switch.", "warning")
+    else:
+        result = indicator("Connected", "GitHub CLI verified the saved account.", "good")
+    if show_account:
+        result["account"] = "@" + active
+    return result
+
+
+def codex_status(show_account=False):
+    with CodexSession() as session:
+        response = session.request("account/read", {"refreshToken": False})
+    account = response["account"]
+    if account is None:
+        if response.get("requiresOpenaiAuth") is False:
+            return indicator("External provider", "The selected provider does not require an OpenAI login.")
+        return indicator("Signed out", "Sign in to Codex to use this client.")
+    if account["type"] == "apiKey":
+        return indicator("API key", "Codex uses an API key. No account email is available.", "good")
+    if account["type"] != "chatgpt":
+        return indicator("External provider", "Check the provider account in Codex.")
+    result = indicator("Signed in", "Codex CLI is signed in with ChatGPT.", "good")
+    email = account.get("email")
+    if show_account and isinstance(email, str) and len(email) <= 254 and re.fullmatch(r"[^\s@]+@[^\s@]+", email):
+        result["account"] = email
+    return result
 
 
 def langfuse_status():
@@ -79,18 +110,21 @@ def vm_status():
 
 
 CHECKS = {
+    "codex": (codex_status, "Open Codex to check your account, then refresh."),
     "github": (github_status, "Check your connection and GitHub CLI sign-in."),
     "langfuse": (langfuse_status, "Check the Langfuse SDK, credentials and HTTPS base URL."),
     "vm": (vm_status, "Check Docker Desktop and the local engine on the physical host."),
 }
 
 
-def service_status(service):
+def service_status(service, *, show_account=False):
     check, hint = CHECKS[service]
     try:
+        if service in ("github", "codex"):
+            return check(show_account=show_account)
         return check()
-    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError):
-        # Never copy provider errors, account names or process output into the dashboard.
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError):
+        # Only explicit account checks return display names. Never forward provider errors.
         return indicator("Unverified", hint, "warning")
 
 
@@ -182,9 +216,10 @@ def main():
         group.add_argument("--" + action, action="store_true", help=argparse.SUPPRESS)
     group.add_argument("--tray", choices=("start", "startup"), help=argparse.SUPPRESS)
     group.add_argument("--status", choices=CHECKS, help=argparse.SUPPRESS)
+    parser.add_argument("--show-account", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.status:
-        return service_status(args.status)
+        return service_status(args.status, show_account=args.show_account)
     if args.state:
         return state()
     if args.verify:

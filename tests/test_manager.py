@@ -331,3 +331,79 @@ Check 0 '{"registered":true}'
         self.assertIn("App execution aliases", error)
         self.assertIn("verify", incomplete)
         self.assertIn("registered", ready)
+
+
+class Dashboard(Case):
+    target = "tool/manage"
+
+    def test_all_configured_shortcuts(self):
+        root = self.tmp / "clone"
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        with patch.object(manager, "ROOT", root):
+            self.assertEqual(manager.state()["shortcuts"], launcher.DEFAULTS)
+            native.save(launcher.folder() / "keys.json", {"dropdown": "Ctrl+Shift+Y"})
+            self.assertEqual(manager.state()["shortcuts"]["dropdown"], "Ctrl+Shift+Y")
+        markup = ElementTree.parse(ROOT / "_tools/Manager.xaml")
+        names = {e.get("Name") for e in markup.iter()}
+        self.assertTrue({"MenuKey", "NewKey", "DropKey", "GitHubUser", "CodexUser"} <= names)
+
+    def test_active_github_account_and_mismatch(self):
+        native.save(native.local() / "machine.json", dict(github="saved-user"))
+        with patch.object(setup, "github", return_value="live-user"):
+            result = manager.service_status("github", show_account=True)
+            self.assertEqual(result["account"], "@live-user")
+            self.assertEqual(result["label"], "Mismatch")
+            self.assertNotIn("live-user", json.dumps(manager.service_status("github")))
+
+    def test_codex_account_is_read_only_and_limited_to_display_fields(self):
+        with patch.object(manager, "CodexSession") as session:
+            request = session.return_value.__enter__.return_value.request
+            for account, label in (
+                ({"type": "chatgpt", "email": "user@example.test", "token": "secret"}, "user@example.test"),
+                ({"type": "apiKey", "apiKey": "secret"}, "API key"),
+                (None, "Signed out"),
+            ):
+                request.return_value = {"account": account, "requiresOpenaiAuth": True}
+                result = manager.service_status("codex", show_account=True)
+                self.assertEqual(result.get("account", result["label"]), label)
+                self.assertNotIn("secret", json.dumps(result))
+                request.assert_called_once_with("account/read", {"refreshToken": False})
+                request.reset_mock()
+            request.side_effect = RuntimeError("private provider details")
+            result = manager.service_status("codex", show_account=True)
+            self.assertEqual(result["label"], "Unverified")
+            self.assertNotIn("private", json.dumps(result))
+
+    def test_account_transport_does_not_start_a_chat(self):
+        import io
+        import codex_stdio
+        import worker_linear
+
+        for linear in (False, True):
+            reply = {"thread": {"id": "synthetic"}} if linear else {
+                "account": {"type": "chatgpt", "email": "fixture@example.test", "extra": "secret"}
+            }
+            stream = b'{"id":1,"result":{}}\n{"method":"notification"}\n'
+            stream += json.dumps({"id": 2, "result": reply}).encode() + b"\n"
+            with (
+                self.subTest(linear=linear),
+                patch.object(codex_stdio, "locate", return_value="codex"),
+                patch.object(subprocess, "Popen") as popen,
+            ):
+                process = popen.return_value
+                process.stdout = io.BytesIO(stream)
+                if linear:
+                    with worker_linear.LinearSession() as client:
+                        self.assertEqual(client.thread, "synthetic")
+                else:
+                    status = manager.service_status("codex")
+                    self.assertEqual(status["label"], "Signed in")
+                    self.assertNotIn("fixture@", json.dumps(status))
+                    self.assertNotIn("secret", json.dumps(status))
+                messages = [json.loads(c.args[0]) for c in process.stdin.write.call_args_list]
+                self.assertEqual(
+                    [m["method"] for m in messages],
+                    ["initialize", "initialized", "thread/start" if linear else "account/read"],
+                )
+                process.stdin.close.assert_called_once()
+                self.assertTrue(process.stdout.closed)

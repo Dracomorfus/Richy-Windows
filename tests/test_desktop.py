@@ -198,11 +198,12 @@ class Desktop(unittest.TestCase):
         fixture = r"""
 # Simulate only the external probes. Exercise the real refresh and tab handlers.
 function New-ManagerJob($kind, $line) {
-    if ($line -notin 'Richy.cmd manage --status github','Richy.cmd manage --status langfuse','Richy.cmd manage --status vm') {
+    if ($line -notin 'Richy.cmd manage --status github --show-account','Richy.cmd manage --status codex --show-account','Richy.cmd manage --status langfuse','Richy.cmd manage --status vm') {
         throw 'Unexpected external request'
     }
     $value = switch ($kind) {
-        'github' { '{"label":"Connected","detail":"Verified fixture","tone":"good"}' }
+        'github' { '{"label":"Connected","detail":"Verified fixture","tone":"good","account":"@active"}' }
+        'codex' { '{"label":"Signed in","detail":"ChatGPT","tone":"good","account":"user@example.test"}' }
         'langfuse' { '{"label":"Off","detail":"Tracing disabled","tone":"neutral"}' }
         'vm' { '{"label":"Paused","detail":"Paused fixture","tone":"neutral"}' }
     }
@@ -214,6 +215,9 @@ $win.Add_ContentRendered({
     try {
         $script:prefs = @{ready=$false;provider='codex';model='';folder=$env:RICHY_HOME;github='';name='Richy';initial='R';ask_name=$true}
         Show-Profile
+        Refresh-Status
+        Update-Checks
+        if ($ui.Identity.Text -notlike '*@active*' -or $ui.ClientIdentity.Text -notlike '*user@example.test*') { throw 'Missing setup identities' }
         if (!$ui.Form.IsVisible -or !$ui.Install.IsChecked) { throw 'Missing first-run form' }
         if (!$ui.Naming.IsVisible -or $ui.NameActions.IsVisible -or (Request).name -ne 'Richy') { throw 'Missing name prompt' }
         $ui.DisplayName.Text = 'nova'
@@ -228,6 +232,8 @@ $win.Add_ContentRendered({
         $script:prefs = @{ready=$true;provider='claude';model='sonnet';folder=$env:RICHY_HOME;github='fixture';name='Nova';initial='N';ask_name=$false}
         Show-Profile
         $win.UpdateLayout()
+        $script:prefs.shortcuts = @{menu='Ctrl+Alt+Space';new='Ctrl+Alt+Shift+R';dropdown='Ctrl+Alt+Backtick'}
+        Show-Profile
         if (!$ui.Dashboard.IsVisible -or $ui.Selected.Text -notlike '*sonnet*') { throw 'Dashboard missing' }
         $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)
         if ($win.Title -ne 'Nova for Windows' -or $ui.Launch.Content -ne 'Start Nova') { throw 'Incorrect label' }
@@ -241,6 +247,7 @@ $win.Add_ContentRendered({
         Update-Checks
         if (!$ui.Refresh.IsEnabled -or $ui.GitHubStatus.Text -ne 'Connected' -or
             $ui.LangfuseStatus.Text -ne 'Off' -or $ui.VmStatus.Text -ne 'Paused') { throw 'Incorrect indicators' }
+        if ($ui.CodexUser.Text -ne 'user@example.test' -or $ui.GitHubUser.Text -ne '@active') { throw 'Missing active accounts' }
         $win.Width = $win.MinWidth
         $ui.VmCard.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
         $win.UpdateLayout()
@@ -253,6 +260,7 @@ $win.Add_ContentRendered({
         if ($ui.VmStatus.Text -ne 'Unverified' -or $ui.GitHubStatus.Text -ne 'Connected') { throw 'Stale result' }
         $ui.Settings.SelectedIndex = 2
         $win.UpdateLayout()
+        if (!$ui.DropKey.IsVisible -or $ui.DropKey.Text -notlike 'Ctrl+Alt+Backtick*' -or $ui.DropKey.ActualWidth -le 0) { throw 'Missing drop-down shortcut' }
         if (!$ui.Tray.IsVisible -or !$ui.Remove.IsVisible -or !$ui.Startup.IsVisible) { throw 'Missing tray options' }
         Finish-Task @{kind='tray'; process=@{ExitCode=0}; output=@{Result='{"registered":true}'}}
         if ($ui.Status.Text -notlike '*registered*') { throw 'Unverified tray message' }
