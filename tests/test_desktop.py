@@ -361,7 +361,7 @@ temp.replace(result)
         self.assertEqual(invoke(install=False, startup=False).returncode, 0)
         self.assertFalse(menu.exists())
 
-    def test_tray_and_model_menu(self):
+    def temporary_tray(self):
         """Only the temporary clone and data home participate. No clients, links or sign-ins."""
         import shutil
 
@@ -397,6 +397,75 @@ temp.replace(result)
             self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
             return json.loads(proc.stdout)
 
+        return repo, tray
+
+    def test_dropdown_reuses_terminal(self):
+        """Exercise the actual hotkey handler without typing into a desktop or opening a model."""
+        import ctypes
+        from ctypes import wintypes
+
+        repo, tray = self.temporary_tray()
+        (repo / "richy.py").write_text("""
+from pathlib import Path
+import os, time
+root = Path(__file__).resolve().parent
+(root / f"session-{os.getpid()}").touch()
+print("Disposable drop-down test")
+for _ in range(900):
+    if (root / "done").exists():
+        break
+    time.sleep(0.1)
+""", encoding="utf8")
+        user = ctypes.windll.user32
+        user.FindWindowW.restype = wintypes.HWND
+
+        def wait_for(check, message):
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline:
+                result = check()
+                if result:
+                    return result
+                time.sleep(0.1)
+            self.fail(message)
+
+        try:
+            self.assertTrue(tray("dropdown")["running"])
+            identity = next((self.folder / "launcher").glob("*/status.json")).parent.name
+            title = "Nova Drop-down " + identity[-6:]
+            original = wait_for(
+                lambda: user.FindWindowW("CASCADIA_HOSTING_WINDOW_CLASS", title),
+                "Missing dedicated test window",
+            )
+            hwnd = wintypes.HWND(original)
+            sessions = lambda: set(repo.glob("session-*"))
+            initial = wait_for(sessions, "The test client did not start")
+            self.assertEqual(len(initial), 1)
+            time.sleep(0.5)
+            # A display-name change restarts the tray and makes the original title obsolete.
+            self.assertFalse(tray("stop")["running"])
+            machine = self.folder / "machine.json"
+            machine.write_text(json.dumps({**json.loads(machine.read_text()), "name": "Sage"}))
+            pid = tray("start")["pid"]
+            receiver = wintypes.HWND(user.FindWindowW(None, identity))
+            owner = wintypes.DWORD()
+            user.GetWindowThreadProcessId(receiver, ctypes.byref(owner))
+            self.assertEqual(owner.value, pid)
+            self.assertEqual(user.FindWindowW("CASCADIA_HOSTING_WINDOW_CLASS", title), original)
+            user.ShowWindowAsync(hwnd, 6)
+            wait_for(lambda: user.IsIconic(hwnd), "Original window did not minimize")
+            # WM_HOTKEY, drop-down ID, Ctrl+Alt+Backtick. Address only this test tray.
+            self.assertTrue(user.PostMessageW(receiver, 0x0312, 3, (192 << 16) | 3))
+            wait_for(lambda: not user.IsIconic(hwnd) or sessions() != initial, "Original did not restore")
+            self.assertEqual(len(sessions()), 1, "Shortcut launched a duplicate terminal")
+            self.assertEqual(sessions(), initial)
+            self.assertTrue(user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd))
+        finally:
+            (repo / "done").touch()
+            self.assertFalse(tray("stop")["running"])
+            time.sleep(0.6)
+
+    def test_tray_and_model_menu(self):
+        _, tray = self.temporary_tray()
         try:
             info = tray("menu")
             self.assertTrue(info["running"])

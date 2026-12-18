@@ -134,7 +134,7 @@ If another app owns a key, Richy shows the conflict in the menu and leaves the o
 .\Richy.cmd launcher reset
 ```
 
-Keep the drop-down in its own single-tab window. Richy identifies it by its dedicated title. Renaming the tab or switching tabs can cause a later toggle to open another session. A minimized session is still running. Closing the terminal ends it. [Windows interaction design and testing](02_work/launcher.md) explains the decisions.
+Richy finds the drop-down by its initial title, then remembers the window and verifies its owner on each toggle. Changing tabs or restarting the tray keeps the same window, including unsent input. The shortcut shows the entire Terminal window with its currently selected tab. Closing the window frees the shortcut to launch a new session. After an upgrade, restart the tray. If an earlier version left duplicate chats, review them before closing any you no longer need. [Windows interaction design and testing](02_work/launcher.md) explains the decisions.
 
 ## Connect MCP
 

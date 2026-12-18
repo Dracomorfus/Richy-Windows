@@ -142,6 +142,34 @@ function Launch-Chat($entry) {
 }
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(65)
+# The tray can restart while the terminal and its unsent input remain open.
+$dropFile = Join-Path (Split-Path $cfg.status) 'dropdown.json'
+$script:dropWindow = $null
+if ([IO.File]::Exists($dropFile)) {
+    try {
+        $saved = [IO.File]::ReadAllText($dropFile) | ConvertFrom-Json
+        $script:dropWindow = @{handle=[IntPtr]([long]$saved.handle);owner=[string]$saved.owner}
+    } catch { $script:dropWindow = $null }
+}
+function Find-Dropdown {
+    if ($dropWindow) {
+        $owner = [RichyKeys]::TerminalOwner($dropWindow.handle)
+        if ($owner -and $owner -ceq $dropWindow.owner) { return $dropWindow.handle }
+        $script:dropWindow = $null
+        try { [IO.File]::Delete($dropFile) } catch {}
+    }
+    $handle = [RichyKeys]::Terminal($cfg.dropdown.title)
+    if ($handle -ne [IntPtr]::Zero) {
+        $owner = [RichyKeys]::TerminalOwner($handle)
+        if ($owner) {
+            $script:dropWindow = @{handle=$handle;owner=$owner}
+            $record = @{handle=$handle.ToInt64();owner=$owner} | ConvertTo-Json -Compress
+            # A failed cache write must not lose the live window.
+            try { [IO.File]::WriteAllText($dropFile,$record) } catch {}
+        }
+    }
+    return $handle
+}
 function Show-Chat([IntPtr]$handle) {
     $screen=[Windows.Forms.Screen]::FromPoint([Windows.Forms.Cursor]::Position).WorkingArea
     $w = [int]($screen.Width * 0.92)
@@ -152,7 +180,7 @@ function Show-Chat([IntPtr]$handle) {
     [void][RichyKeys]::SetForegroundWindow($handle)
 }
 $timer.Add_Tick({
-    $found = [RichyKeys]::Terminal($cfg.dropdown.title)
+    $found = Find-Dropdown
     if ($found -ne [IntPtr]::Zero -or [DateTime]::UtcNow -gt $script:deadline) {
         $timer.Stop()
         $script:pending=$false
@@ -162,7 +190,7 @@ $timer.Add_Tick({
 })
 function Toggle-Chat {
     if ($pending) { return }
-    $h=[RichyKeys]::Terminal($cfg.dropdown.title)
+    $h = Find-Dropdown
     if ($h -eq [IntPtr]::Zero) {
         Launch-Chat $cfg.dropdown
         $script:pending=$true

@@ -183,3 +183,61 @@ class Launcher(Case):
                                  getattr(subprocess, "CREATE_NO_WINDOW", 0))
         with self.assertRaisesRegex(ValueError, "Git clone"):
             connections.settings_file(self.tmp)
+
+    def test_dropdown_survives_title_changes_and_tray_restart(self):
+        source = (ROOT / "_tools/Launcher.ps1").read_text(encoding="utf8")
+        code = source[source.index("$timer=[Windows.Threading.DispatcherTimer]"):source.index("function Action(")]
+        fixture = r"""
+$ErrorActionPreference='Stop'
+class RichyKeys {
+    static [IntPtr] $Match = 41
+    static [string] $Owner = 'terminal-1'
+    static [int] $Minimized = 0
+    static [IntPtr] Terminal([string]$title) { return [RichyKeys]::Match }
+    static [string] TerminalOwner([IntPtr]$h) { return [RichyKeys]::Owner }
+    static [IntPtr] GetForegroundWindow() { return [IntPtr]41 }
+    static [bool] IsIconic([IntPtr]$h) { return $false }
+    static [bool] ShowWindowAsync([IntPtr]$h, [int]$mode) {
+        if ($mode -eq 6) { [RichyKeys]::Minimized++ }
+        return $true
+    }
+}
+$cfg = @{status=(Join-Path $env:RICHY_LOCAL 'status.json');dropdown=@{title='Test'}}
+$script:pending = $false
+$script:launched = 0
+function Launch-Chat($entry) { $script:launched++ }
+function Hide-Menu($restore) {}
+"""
+        # Keep the tray's actual lookup, startup polling and toggle logic, without sending input.
+        code = code.replace("[Windows.Threading.DispatcherTimer]::new()", "[pscustomobject]@{}" + r"""
+$timer | Add-Member NoteProperty Interval $null
+$timer | Add-Member ScriptMethod Add_Tick { param($handler) $script:tick=$handler }
+$timer | Add-Member ScriptMethod Start {}
+$timer | Add-Member ScriptMethod Stop {}
+""")
+        check = r"""
+function Show-Chat($h) { $script:shown=$h }
+[RichyKeys]::Match=[IntPtr]::Zero
+Toggle-Chat
+Toggle-Chat
+if ($launched -ne 1) { throw 'Concurrent launch' }
+[RichyKeys]::Match=[IntPtr]41
+. $tick
+if ($shown -ne 41) { throw 'First window not located' }
+[RichyKeys]::Match=[IntPtr]::Zero
+Toggle-Chat
+if ($launched -ne 1 -or [RichyKeys]::Minimized -ne 1) { throw 'Lost window after title change' }
+"""
+        restart = r"""
+Toggle-Chat
+if ($launched -ne 1 -or [RichyKeys]::Minimized -ne 2) { throw 'Lost window on tray restart' }
+[RichyKeys]::Owner='different-process'
+Toggle-Chat
+if ($launched -ne 2 -or [RichyKeys]::Minimized -ne 2) { throw 'Reused stale handle' }
+"""
+        launcher.local().mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", fixture + code + check + code + restart],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
