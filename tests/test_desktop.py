@@ -3,7 +3,7 @@
 import base64
 import json
 import os
-from fixture_environment import environment
+from fixture_environment import FocusInterrupted, environment
 from pathlib import Path
 import subprocess
 import sys
@@ -126,6 +126,7 @@ class Desktop(unittest.TestCase):
         self.enterContext(environment(RICHY_HOME=scratch.name, RICHY_LOCAL=scratch.name))
 
     def test_computer_use(self):
+        print("Keep the Windows desktop unlocked and idle during the input test.", file=sys.stderr)
         title = "Richy fixture " + uuid4().hex
         proc = subprocess.Popen(powershell(FORM), env=dict(os.environ, RICHY_TEST_TITLE=title))
         try:
@@ -150,8 +151,18 @@ class Desktop(unittest.TestCase):
                 )
             )
 
+            focused = False
+
             def act(action, *args):
-                return cli("computer", action, "--pid", str(proc.pid), "--hwnd", hwnd, *args)
+                try:
+                    return cli("computer", action, "--pid", str(proc.pid), "--hwnd", hwnd, *args)
+                except RuntimeError as exc:
+                    refusal = "Target is not the foreground window. Inspect windows and focus first."
+                    if not focused or refusal not in " ".join(str(exc).split()):
+                        raise
+                    # Never retry input or include the text being entered in the receipt.
+                    step = f"{action} {args[1]}" if args and args[0] in ("--id", "--key") else action
+                    raise FocusInterrupted(step) from None
 
             with self.assertRaisesRegex(RuntimeError, "Window changed"):
                 cli("computer", "controls", "--pid", str(os.getpid()), "--hwnd", hwnd)
@@ -160,6 +171,7 @@ class Desktop(unittest.TestCase):
             self.assertNotIn("Hidden", controls)
             # Inspect first, then focus immediately before interacting with the fixture.
             self.assertTrue(act("focus")["focused"])
+            focused = True
             act("focus_control", "--id", "Entry")
             self.assertEqual(act("key", "--key", "tab")["sent"], "tab")
             text = "Résumé " + uuid4().hex[:6]
@@ -242,6 +254,12 @@ $win.Add_ContentRendered({
         $ui.Settings.SelectedIndex = 2
         $win.UpdateLayout()
         if (!$ui.Tray.IsVisible -or !$ui.Remove.IsVisible -or !$ui.Startup.IsVisible) { throw 'Missing tray options' }
+        Finish-Task @{kind='tray'; process=@{ExitCode=0}; output=@{Result='{"registered":true}'}}
+        if ($ui.Status.Text -notlike '*registered*') { throw 'Unverified tray message' }
+        try {
+            Finish-Task @{kind='startup'; process=@{ExitCode=1}; output=@{Result='{"error":"Enable wt.exe in App execution aliases."}'}}
+        } catch { Feedback $_.Exception.Message $true }
+        if ($ui.Status.Text -notlike '*App execution aliases*') { throw 'Missing Terminal repair' }
         foreach ($key in 'GitHub','Langfuse','Vm') {
             if (!$ui[$key+'Card'].IsVisible -or $ui[$key+'Status'].ActualWidth -le 0) { throw 'Hidden status' }
         }

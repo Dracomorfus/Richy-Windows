@@ -121,6 +121,8 @@ Use the key below Esc on a US keyboard for Backtick. The tray's **R** icon may b
 
 The first command adds a Start menu link and runs the tray at sign-in for the current Windows user. Interactive setup also offers this choice. Use `launcher install` without `--startup` for just the Start menu link and the current session. `launcher stop` exits the tray, `launcher start` restarts it, and `launcher uninstall` removes the links created by this clone. Restart the tray after updating launcher files or switching data homes.
 
+For a session-only check, choose **Start tray** in Manager. If `wt.exe` is unavailable, Manager and `.\Richy.cmd launcher status` explain what to check. Install Windows Terminal if the package is missing, enable its **App execution alias** if installed, or restore `%LOCALAPPDATA%\Microsoft\WindowsApps` to your user PATH if the alias exists there. Retry **Start tray** and check for a running tray, a PID and an empty `conflicts` list. Manager only adds sign-in startup when you choose **Add to Start and run at sign-in** and registration succeeds.
+
 If another app owns a key, Richy shows the conflict in the menu and leaves the other keys active. Assign another combination using two or three modifiers from Ctrl, Alt and Shift, followed by a letter, digit, Space or Backtick.
 
 ```powershell

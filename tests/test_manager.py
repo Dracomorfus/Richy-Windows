@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from unittest.mock import call, patch
+from fixture_environment import environment
 from xml.etree import ElementTree
 
 from test_workflow import Case, ROOT
@@ -262,3 +263,71 @@ class Manager(Case):
         self.assertIn('if "%~1"=="" goto :manager', (ROOT / "Setup.cmd").read_text())
         result = self.cli("manage", "--apply", stdin=json.dumps({**self.request, "folder": "relative"}), ok=1)
         self.assertIn("absolute", json.loads(result)["error"])
+
+
+class Tray(Case):
+    target = "tool/manage"
+
+    def test_registration_required_before_sign_in(self):
+        with (
+            patch.object(launcher, "start") as start,
+            patch.object(launcher, "shortcut", return_value={"startup": True, "start_menu": True}) as links,
+        ):
+            for result in (
+                dict(running=False, pid=42, conflicts=[]),
+                dict(running=True, conflicts=[]),
+                dict(running=True, pid=-1, conflicts=[]),
+                dict(running=True, pid=42),
+            ):
+                start.return_value = result
+                with self.assertRaisesRegex(ValueError, "verify"):
+                    manager.enable_tray("startup")
+            start.return_value = dict(running=True, pid=42, conflicts=["Ctrl+Alt+Space"])
+            with self.assertRaisesRegex(ValueError, "Ctrl[+]Alt[+]Space"):
+                manager.enable_tray("startup")
+            start.return_value = dict(running=True, pid=42, conflicts=[])
+            self.assertTrue(manager.enable_tray("start")["registered"])
+            links.assert_not_called()
+            self.assertTrue(manager.enable_tray("startup")["registered"])
+            links.assert_called_once_with(True, True)
+            links.return_value = {"start_menu": True, "startup": False}
+            with self.assertRaisesRegex(ValueError, "verify"):
+                manager.enable_tray("startup")
+
+    def test_retry_checks_terminal_and_live_registration(self):
+        launcher.folder().mkdir(parents=True)
+        state = launcher.folder() / "status.json"
+        state.write_text(json.dumps({"pid": 42, "conflicts": []}))
+        with (
+            patch.object(launcher, "endpoint", return_value=True),
+            patch.object(launcher.shutil, "which", side_effect=[None, "wt.exe"]),
+            patch.object(launcher, "shortcut") as links,
+            patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "installed")),
+            environment(LOCALAPPDATA=str(self.tmp)),
+        ):
+            with self.assertRaisesRegex(ValueError, "App execution aliases"):
+                manager.enable_tray("startup")
+            self.assertTrue(manager.enable_tray("start")["registered"])
+            links.assert_not_called()
+
+    def test_manager_tray_feedback(self):
+        source = (ROOT / "_tools/Manager.ps1").read_text(encoding="utf8")
+        command = source[source.index("function Finish-Task"):source.index("$timer.Add_Tick")]
+        command += r"""
+function Feedback($message) { $message }
+function Check($code, $json) {
+    try { Finish-Task @{kind='tray';process=@{ExitCode=$code};output=@{Result=$json}} }
+    catch { $_.Exception.Message }
+}
+Check 1 '{"error":"Enable wt.exe in App execution aliases."}'
+Check 0 '{}'
+Check 0 '{"registered":true}'
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+            capture_output=True, text=True, timeout=10, check=True,
+        )
+        error, incomplete, ready = result.stdout.strip().splitlines()
+        self.assertIn("App execution aliases", error)
+        self.assertIn("verify", incomplete)
+        self.assertIn("registered", ready)

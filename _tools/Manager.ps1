@@ -200,6 +200,14 @@ function Save-Profile {
 }
 function Finish-Task($job) {
     $proc = $job.process
+    if ($job.kind -in 'tray','startup') {
+        $line = ($job.output.Result.Trim() -split '\n')[-1]
+        $data = if ($line.StartsWith('{')) { $line | ConvertFrom-Json }
+        if ($data.error) { throw $data.error }
+        if ($proc.ExitCode -ne 0 -or $data.registered -isnot [bool] -or !$data.registered) {
+            throw 'Could not verify shortcut registration. Run Richy.cmd launcher status and retry.'
+        }
+    }
     if ($job.kind -in 'state','verify','apply','rename') {
         $line = ($job.output.Result.Trim() -split '\n')[-1]
         if (!$line -or !$line.StartsWith('{')) {
@@ -236,8 +244,8 @@ function Finish-Task($job) {
             else { Feedback 'GitHub sign-in finished. Save to verify the account.' }
         }
         'login' { Feedback "Client sign-in finished. Start $label when ready." }
-        'tray' { Feedback "Tray started. Look for the $($prefs.initial) icon in the notification area." }
-        'startup' { Feedback "Added $label to Start and enabled the tray at sign-in." }
+        'tray' { Feedback "Shortcuts registered. Look for the $($prefs.initial) icon in the notification area." }
+        'startup' { Feedback "Shortcuts registered. Added $label to Start and enabled the tray at sign-in." }
         'remove' { Feedback 'Stopped this tray and removed its shortcuts. Your data and open chats are unchanged.' }
     }
 }
@@ -314,8 +322,8 @@ $ui.Launch.Add_Click({
     try { Start-Process -FilePath $env:ComSpec -ArgumentList '/d /k Richy.cmd start' -WorkingDirectory $root }
     catch { Feedback $_.Exception.Message $true }
 })
-$ui.Tray.Add_Click({ Run-Task tray 'Richy.cmd launcher start' 'Starting the tray...' })
-$ui.Startup.Add_Click({ Run-Task startup 'Richy.cmd launcher install --startup' 'Adding shortcuts for this Windows account...' })
+$ui.Tray.Add_Click({ Update-RichyPath; Run-Task tray 'Richy.cmd manage --tray start' 'Checking Windows Terminal and starting the tray...' })
+$ui.Startup.Add_Click({ Update-RichyPath; Run-Task startup 'Richy.cmd manage --tray startup' 'Checking Windows Terminal and adding shortcuts...' })
 $ui.Remove.Add_Click({ Run-Task remove 'Richy.cmd launcher uninstall' 'Removing tray shortcuts...' })
 $win.Add_Closing({ param($sender,$eventArgs)
     if ($script:task) { $eventArgs.Cancel = $true; Feedback 'Wait for the current action to finish. You can cancel interactive prompts in their terminal.' }

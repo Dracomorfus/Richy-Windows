@@ -18,3 +18,11 @@ def environment(**overrides):
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = original
+
+
+class FocusInterrupted(InterruptedError):
+    """The desktop fixture lost the foreground after confirming initial focus."""
+
+    def __init__(self, step):
+        self.step = step
+        super().__init__(f"Desktop test interrupted at {step}. Leave the desktop idle and rerun.")

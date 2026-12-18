@@ -126,11 +126,60 @@ def endpoint(action=None):
     return bool(hwnd)
 
 
-def status():
+def terminal_status():
+    """Use a working alias or standalone executable without requiring a Store install."""
+    exe = shutil.which("wt.exe")
+    if exe:
+        return dict(state="ready", executable=exe)
+    base = os.environ.get("LOCALAPPDATA")
+    if base and (Path(base) / "Microsoft/WindowsApps/wt.exe").is_file():
+        return dict(
+            state="missing_path",
+            repair=r"Add %LOCALAPPDATA%\Microsoft\WindowsApps to your user PATH and retry.",
+        )
+    probe = (
+        "$ErrorActionPreference = 'Stop'; "
+        "if (Get-AppxPackage -Name Microsoft.WindowsTerminal) { 'installed' } else { 'missing' }"
+    )
+    try:
+        package = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", probe],
+            capture_output=True, text=True, timeout=6, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        package = None
+    if package == "installed":
+        return dict(
+            state="missing_alias",
+            repair="Windows Terminal is installed. Enable wt.exe in Settings > App execution aliases and retry.",
+        )
+    if package == "missing":
+        return dict(
+            state="missing_package",
+            repair=(
+                "Install Windows Terminal, then retry. "
+                "Run winget.exe install --id Microsoft.WindowsTerminal --exact --source winget"
+            ),
+        )
+    return dict(
+        state="unknown",
+        repair=(
+            "Could not check Windows Terminal. Verify wt.exe and run "
+            "Get-AppxPackage Microsoft.WindowsTerminal in PowerShell."
+        ),
+    )
+
+
+def status(*, terminal=None):
     state = folder() / "status.json"
     running = endpoint()
     details = json.loads(state.read_text(encoding="utf-8-sig")) if running and state.is_file() else {}
-    return dict(running=running, shortcuts={k: v["label"] for k, v in options().items()}, **details)
+    return dict(
+        running=running,
+        shortcuts={k: v["label"] for k, v in options().items()},
+        terminal=terminal or terminal_status(),
+        **details,
+    )
 
 
 def refresh_shortcuts(old, new):
@@ -185,13 +234,14 @@ def stop():
 
 
 def start(action):
-    if endpoint(None if action == "start" else action):
-        return status()
-    if not config().get("github") or not (home() / "MCPFS").is_dir():
+    running = endpoint(None if action == "start" else action)
+    if not running and (not config().get("github") or not (home() / "MCPFS").is_dir()):
         raise ValueError("Run Setup.cmd first.")
-    terminal = shutil.which("wt.exe")
-    if not terminal:
-        raise ValueError("Enable Windows Terminal's wt.exe app alias or install Microsoft.WindowsTerminal.")
+    terminal = terminal_status()
+    if "repair" in terminal and (not running or action == "start"):
+        raise ValueError(terminal["repair"])
+    if running:
+        return status(terminal=terminal)
     folder().mkdir(parents=True, exist_ok=True)
     python = Path(sys.executable).with_name("python.exe")
     if not python.is_file():
@@ -212,8 +262,8 @@ def start(action):
         python=str(python),
         prefs=profile(),
         codex=cached_models(),
-        new=command(False, terminal, python, ROOT),
-        dropdown=command(True, terminal, python, ROOT),
+        new=command(False, terminal["executable"], python, ROOT),
+        dropdown=command(True, terminal["executable"], python, ROOT),
     )
     script = (ROOT / "_tools/Launcher.ps1").read_text(encoding="utf8")
     with (folder() / "launcher.log").open("wb") as log:
@@ -229,7 +279,7 @@ def start(action):
         child.stdin.close()
     for _ in range(240):
         if endpoint() and (folder() / "status.json").is_file():
-            return status()
+            return status(terminal=terminal)
         if child.poll() is not None:
             break
         time.sleep(0.075)
