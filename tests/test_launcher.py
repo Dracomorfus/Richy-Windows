@@ -140,3 +140,46 @@ class Launcher(Case):
             which.return_value = str(alias)
             self.assertEqual(launcher.status()["terminal"]["state"], "ready")
             ps.assert_called_once()
+
+    def test_windowless_settings_lookup(self):
+        # Model pythonw on any host. A Git process attached to a closing console is interrupted.
+        flag = 0x08000000
+        directory = self.tmp / "Git common dir"
+
+        def lookup(command, **options):
+            if not options.get("creationflags", 0) & flag:
+                return subprocess.CompletedProcess(command, 0xC000013A, "")
+            return subprocess.CompletedProcess(command, 0, str(directory) + "\n")
+
+        with (
+            patch.object(subprocess, "CREATE_NO_WINDOW", flag, create=True),
+            patch.object(subprocess, "run", side_effect=lookup),
+        ):
+            self.assertEqual(connections.settings_file(self.tmp), directory / "richy-settings.json")
+
+    def test_interrupted_git_is_not_an_invalid_checkout(self):
+        for code in (0xC000013A, 0xC000013A - 2**32):
+            with (
+                self.subTest(code=code),
+                patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], code, "")),
+                self.assertRaisesRegex(ValueError, "interrupted"),
+            ):
+                connections.settings_file(self.tmp)
+
+    def test_shortcut_settings_in_clone_and_linked_worktree(self):
+        repo, linked = self.tmp / "main checkout", self.tmp / "linked checkout"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.test",
+             "commit", "--allow-empty", "-qm", "Initial"],
+            cwd=repo, check=True,
+        )
+        subprocess.run(["git", "worktree", "add", "-q", "--detach", str(linked)], cwd=repo, check=True)
+        for path in (repo, linked):
+            with self.subTest(path=path), patch.object(subprocess, "run", wraps=subprocess.run) as run:
+                settings = connections.settings_file(path)
+                self.assertEqual(settings.resolve(), (repo / ".git/richy-settings.json").resolve())
+                self.assertEqual(run.call_args.kwargs.get("creationflags", 0),
+                                 getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        with self.assertRaisesRegex(ValueError, "Git clone"):
+            connections.settings_file(self.tmp)

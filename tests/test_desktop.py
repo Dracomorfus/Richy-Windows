@@ -293,7 +293,35 @@ $win.Add_ContentRendered({
             self.assertIn(source, text)
             text = text.replace(source, "$env:RICHY_LOCAL")
         self.assertNotIn("GetFolderPath", text)
-        entry = dict(root=str(ROOT), python=sys.executable, owner="fixture", menu="menu", start="start")
+        # Exercise real shortcut activation and repeated Git lookups without opening a tray at sign-in.
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        self.assertTrue(pythonw.is_file(), "Shortcut tests require pythonw.exe")
+        subprocess.run(["git", "init", "-q", str(self.folder)], check=True)
+        (self.folder / "connections.py").write_bytes((ROOT / "_tools/connections.py").read_bytes())
+        probe = self.folder / "settings probe.py"
+        probe.write_text("""
+from pathlib import Path
+import sys
+import connections
+
+folder = Path(__file__).resolve().parent
+result = folder / sys.argv[1]
+try:
+    for _ in range(10):
+        if connections.settings_file(folder).resolve() != (folder / ".git/richy-settings.json").resolve():
+            raise ValueError("Wrong Git settings path")
+    outcome = "ok"
+except Exception as exc:
+    outcome = str(exc)
+temp = result.with_suffix(".tmp")
+temp.write_text(outcome, encoding="utf8")
+temp.replace(result)
+""", encoding="utf8")
+        entry = dict(
+            root=str(ROOT), python=str(pythonw), owner="fixture",
+            menu=subprocess.list2cmdline([str(probe), "menu"]),
+            start=subprocess.list2cmdline([str(probe), "start"]),
+        )
 
         def invoke(**values):
             return subprocess.run(
@@ -309,6 +337,14 @@ $win.Add_ContentRendered({
         login = self.folder / "Richy tray.lnk"
         self.assertEqual(invoke(install=True, startup=True).returncode, 0)
         self.assertTrue(menu.is_file() and login.is_file())
+        for link, name in ((login, "start"), (menu, "menu")):
+            result = self.folder / name
+            os.startfile(link)
+            deadline = time.monotonic() + 20
+            while not result.exists() and time.monotonic() < deadline:
+                time.sleep(0.1)
+            self.assertTrue(result.is_file(), f"{name} shortcut did not complete")
+            self.assertEqual(result.read_text(encoding="utf8"), "ok")
         self.assertNotEqual(invoke(install=False, owner="other", startup=False).returncode, 0)
         self.assertTrue(menu.is_file() and login.is_file())
         icon = self.folder / "letter.ico"

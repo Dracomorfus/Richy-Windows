@@ -49,10 +49,14 @@ def settings_file(repo):
     result = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=repo,
+        # Start and sign-in shortcuts use pythonw.exe. Git needs no transient console.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         capture_output=True,
         text=True,
         check=False,
     )
+    if (result.returncode & 0xFFFFFFFF) == 0xC000013A:  # STATUS_CONTROL_C_EXIT
+        raise ValueError("Git was interrupted while checking the Richy folder. Retry the shortcut or command.")
     if result.returncode:
         raise ValueError("Run setup in a Git clone of Richy.")
     return Path(result.stdout.strip()) / "richy-settings.json"
