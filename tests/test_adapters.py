@@ -1,6 +1,7 @@
 import json
 from fixture_environment import environment
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -152,3 +153,25 @@ class Skills(TestCase):
 
     def test_workspace(self):
         self.check("icm-architect", "walk test")
+
+    def test_enrollment_example_limits_status_output(self):
+        self.target = "skill/diagnosing-bugs"
+        guide = (ROOT / ".agents/skills/diagnosing-bugs/SKILL.md").read_text(encoding="utf8")
+        self.assertIn("0x8018000A", guide)
+        self.assertIn("IsDeviceRegisteredWithManagement", guide)
+        # Exercise the documented filter on fixtures only. Never query this host or run Markdown.
+        match = re.search(r"(?m)^\s*dsregcmd\.exe /status \| Select-String '([^'\r\n]+)' *$", guide)
+        self.assertIsNotNone(match)
+        fixture = """
+$pattern = [Console]::In.ReadToEnd()
+'    AzureAdJoined : NO', '    UserPrincipalName : fixture@example.invalid', '    DeviceId : private',
+'    AzureAdJoined : YES', '    DeviceAuthStatus : SUCCESS', '    TenantId : private' |
+    Select-String -Pattern $pattern | ForEach-Object { $_.Line.Trim() }
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", fixture],
+            input=match.group(1), capture_output=True, text=True, timeout=10, check=True,
+        )
+        self.assertEqual(result.stdout.splitlines(), [
+            "AzureAdJoined : NO", "AzureAdJoined : YES", "DeviceAuthStatus : SUCCESS"
+        ])
